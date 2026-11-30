@@ -96,7 +96,7 @@ jobs:
       # Informational only: no threshold, nothing gates on the numbers.
       - name: Generate coverage report
         if: matrix.os == 'ubuntu-latest'
-        uses: danielpalme/ReportGenerator-GitHub-Action@5f3701a41d14548c9b8e575a5c235230e515cbc0 # v5.6.0
+        uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # v5.6.1
         with:
           reports: "**/TestResults/**/coverage.cobertura.xml"
           targetdir: coveragereport
