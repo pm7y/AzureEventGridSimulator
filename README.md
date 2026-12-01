@@ -53,7 +53,8 @@ Download from [GitHub Releases](https://github.com/pm7y/AzureEventGridSimulator/
 
 ## Local Development with Aspire
 
-For an improved local development experience with Azure emulators and built-in observability, use .NET Aspire:
+For an improved local development experience with Azure emulators and built-in observability, use .NET Aspire.
+Install the Aspire CLI 17.0.0 first (`dotnet tool install --global Aspire.Cli --version 17.0.0`):
 
 ```bash
 cd src

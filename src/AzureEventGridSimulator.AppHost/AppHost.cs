@@ -21,8 +21,10 @@ var sql = builder.AddSqlServer("sql");
 // Add the Event Grid Simulator
 // Use isProxied: false because the simulator listens on multiple ports (one per topic)
 // and Aspire's default reverse proxy doesn't support this scenario
+#pragma warning disable CS0618 // Keep the project-reference resource and its build properties.
 builder
     .AddProject<AzureEventGridSimulator>("simulator", launchProfileName: null)
+#pragma warning restore CS0618
     .WithHttpsEndpoint(60101, name: "default", isProxied: false)
     .WithReference(queues)
     .WithReference(blobs)
