@@ -17,15 +17,15 @@
         <!--
             Aspire. Aspire.Hosting.AppHost is pinned here, rather than left to the
             Aspire.AppHost.Sdk's implicit reference, so Dependabot keeps it patched with the rest.
-            Bump the Aspire.AppHost.Sdk version in AzureEventGridSimulator.AppHost.csproj
-            in lockstep with these; Dependabot has not been updating it.
+            Keep the AppHost SDK and its integrations in lockstep; Dependabot has not
+            been updating the SDK. Aspire.Hosting stays on 13 for the net8.0 hosting package.
         -->
         <PackageVersion Include="Aspire.Hosting" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.AppHost" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.Azure.EventHubs" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.SqlServer" Version="13.6.5" />
+        <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
+        <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
+        <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
+        <PackageVersion Include="Aspire.Hosting.Azure.EventHubs" Version="17.0.0" />
+        <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
         <PackageVersion Include="MessagePack" Version="3.1.12" />
         <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
         <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
