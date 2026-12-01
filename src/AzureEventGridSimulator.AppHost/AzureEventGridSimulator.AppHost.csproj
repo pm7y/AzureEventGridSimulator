@@ -1,15 +1,12 @@
-<!-- Keep the Sdk version in lockstep with the Aspire.Hosting.* versions in Directory.Packages.props -->
-<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+<!-- Keep the Sdk version in lockstep with the AppHost integrations in Directory.Packages.props -->
+<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
     <PropertyGroup>
         <!-- TargetFramework, ImplicitUsings and Nullable are inherited from Directory.Build.props -->
         <OutputType>Exe</OutputType>
         <IsAspireHost>true</IsAspireHost>
         <UserSecretsId>568b81ee-880c-4743-beb4-ca331e309492</UserSecretsId>
-        <!-- Keep DCP and the Aspire Dashboard coming from NuGet, so `dotnet run` works without the
-             Aspire CLI installed. Aspire 13.5+ warns about this (ASPIRE010); the suppression is
-             what https://aka.ms/aspire/diagnostics/aspire010 recommends for this choice. -->
-        <AspireUseCliBundle>false</AspireUseCliBundle>
-        <NoWarn>$(NoWarn);ASPIRE010</NoWarn>
+        <!-- Retain project-reference resource generation until the AppHost is migrated. -->
+        <SuppressAspireAppHostSdkObsoleteWarning>true</SuppressAspireAppHostSdkObsoleteWarning>
     </PropertyGroup>
 
     <ItemGroup>
