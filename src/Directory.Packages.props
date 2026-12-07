@@ -7,7 +7,7 @@
         <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
         <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.0" />
         <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
-        <PackageVersion Include="Serilog.Sinks.File" Version="7.0.0" />
+        <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
         <PackageVersion Include="Serilog.Sinks.Seq" Version="9.2.0" />
         <!-- Azure -->
         <PackageVersion Include="Azure.Messaging.EventGrid" Version="5.0.0" />
