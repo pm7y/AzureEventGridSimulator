@@ -26,7 +26,7 @@
         <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
         <PackageVersion Include="Aspire.Hosting.Azure.EventHubs" Version="17.0.0" />
         <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
-        <PackageVersion Include="MessagePack" Version="3.1.12" />
+        <PackageVersion Include="MessagePack" Version="4.0.0" />
         <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
         <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
         <PackageVersion Include="OpenTelemetry.Extensions.Hosting" Version="1.21.0" />
