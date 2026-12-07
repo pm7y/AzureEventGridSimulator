@@ -5,8 +5,8 @@
         <PackageVersion Include="Asp.Versioning.Mvc" Version="10.2.1" />
         <!-- Serilog -->
         <PackageVersion Include="Serilog.AspNetCore" Version="10.0.0" />
-        <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.0" />
-        <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.1" />
+        <PackageVersion Include="Serilog.Settings.Configuration" Version="11.0.1" />
+        <PackageVersion Include="Serilog.Sinks.Console" Version="6.1.2" />
         <PackageVersion Include="Serilog.Sinks.File" Version="8.0.0" />
         <PackageVersion Include="Serilog.Sinks.Seq" Version="9.2.0" />
         <!-- Azure -->
@@ -21,11 +21,11 @@
             been updating the SDK. Aspire.Hosting stays on 13 for the net8.0 hosting package.
         -->
         <PackageVersion Include="Aspire.Hosting" Version="13.6.5" />
-        <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.0" />
-        <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.0" />
-        <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.0" />
-        <PackageVersion Include="Aspire.Hosting.Azure.EventHubs" Version="17.0.0" />
-        <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.0" />
+        <PackageVersion Include="Aspire.Hosting.AppHost" Version="17.0.1" />
+        <PackageVersion Include="Aspire.Hosting.Azure.Storage" Version="17.0.1" />
+        <PackageVersion Include="Aspire.Hosting.Azure.ServiceBus" Version="17.0.1" />
+        <PackageVersion Include="Aspire.Hosting.Azure.EventHubs" Version="17.0.1" />
+        <PackageVersion Include="Aspire.Hosting.SqlServer" Version="17.0.1" />
         <PackageVersion Include="MessagePack" Version="4.0.0" />
         <PackageVersion Include="Microsoft.Extensions.ServiceDiscovery" Version="11.0.1" />
         <PackageVersion Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" Version="1.21.0" />
@@ -34,7 +34,7 @@
         <PackageVersion Include="OpenTelemetry.Instrumentation.Http" Version="1.21.0" />
         <PackageVersion Include="OpenTelemetry.Instrumentation.Runtime" Version="1.21.0" />
         <!-- Analyzers -->
-        <PackageVersion Include="Meziantou.Analyzer" Version="3.0.343" />
+        <PackageVersion Include="Meziantou.Analyzer" Version="3.0.344" />
         <!-- Testing -->
         <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.15" />
         <PackageVersion Include="NSubstitute" Version="6.2.0" />
@@ -42,7 +42,7 @@
         <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
         <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
         <PackageVersion Include="xunit" Version="2.9.3" />
-        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+        <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
         <PackageVersion Include="coverlet.collector" Version="10.1.1" />
     </ItemGroup>
 </Project>
