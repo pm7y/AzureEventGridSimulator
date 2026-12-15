@@ -1,0 +1,113 @@
+name: "AEGS: Container Scan"
+
+# Scans the Docker image for known vulnerabilities with Grype and reports them to code scanning
+# (Security > Code scanning, tool "Grype"). Dependabot alerts don't cover container images, so
+# this is what watches the OS packages in the Alpine base image; the .NET packages inside it are
+# already covered by Dependabot alerts and the NuGet audit.
+#
+# - Pull requests and pushes to master build the image from the Dockerfile (without pushing it)
+#   and scan that, so a Dockerfile or base image change is built and scanned before it merges.
+# - The weekly schedule also scans the image already published to Docker Hub, because new CVEs
+#   are disclosed after a release has shipped.
+#
+# Findings don't fail the job: they're reported as code scanning alerts. Only vulnerabilities
+# that have a fix available are reported, so every alert has something to act on (usually a
+# Dependabot digest update or a rebuild).
+on:
+  pull_request:
+    branches: [master, main]
+  push:
+    branches: [master, main]
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  scan-build:
+    name: "AEGS: Docker Build & Scan"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Uploads the SARIF results to code scanning
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # One platform is enough to scan: both platforms install the same Alpine packages.
+      # load puts the image in the local Docker engine for Grype; attestations are off because
+      # the docker exporter can't load them.
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./docker/Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: azureeventgridsimulator:scan
+          provenance: false
+          sbom: false
+
+      - name: Scan image
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: azureeventgridsimulator:scan
+          fail-build: false
+          only-fixed: true
+          output-format: sarif
+
+      - name: Upload results to code scanning
+        if: always() && steps.scan.outputs.sarif != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: grype-image
+
+  scan-published:
+    name: "AEGS: Scan Published Image"
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # upload-sarif reads the checked-out commit to attach the results to it
+      contents: read
+      # Uploads the SARIF results to code scanning
+      security-events: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Grype pulls the image straight from the registry; no login is needed for a public image.
+      - name: Scan published image
+        id: scan
+        uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6 # v7.4.3
+        with:
+          image: docker.io/pmcilreavy/azureeventgridsimulator:latest
+          fail-build: false
+          only-fixed: true
+          output-format: sarif
+
+      - name: Upload results to code scanning
+        if: always() && steps.scan.outputs.sarif != ''
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          sarif_file: ${{ steps.scan.outputs.sarif }}
+          category: grype-published
