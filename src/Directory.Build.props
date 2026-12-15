@@ -8,6 +8,11 @@
         <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
         <AnalysisLevel>latest</AnalysisLevel>
         <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+        <!--
+            Audit transitive packages as well as direct ones in every project, whatever it targets.
+            With TreatWarningsAsErrors, a package with a known vulnerability fails the build.
+        -->
+        <NuGetAuditMode>all</NuGetAuditMode>
     </PropertyGroup>
 
     <ItemGroup>

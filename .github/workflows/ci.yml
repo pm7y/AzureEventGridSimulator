@@ -1,11 +1,10 @@
 name: "AEGS: CI"
 
 on:
+  # No paths-ignore: these checks can be required by the master ruleset, and a required check
+  # that never reports would block a docs-only pull request.
   pull_request:
     branches: [master, main]
-    paths-ignore:
-      - "**.md"
-      - "docs/**"
   workflow_dispatch:
 
 concurrency:
@@ -45,6 +44,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -150,6 +151,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # No NuGet cache here. With build-and-test's cache-dependency-path this job would share the
       # ubuntu leg's key, and as it restores only the main project it would usually save first,

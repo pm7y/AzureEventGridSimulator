@@ -1,5 +1,7 @@
 # start with an sdk enabled alpine image so we can build source
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine AS build
+# Base images are pinned by digest so a build always gets the image that was reviewed;
+# Dependabot (docker ecosystem) raises a PR when a newer digest is published for the tag.
+FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0-alpine@sha256:044eb0d119adb0b9f8a2a9ad039742d61aa70ff17a8e9d67648464250da0193e AS build
 WORKDIR /source
 
 # copy build configuration files first
@@ -32,7 +34,7 @@ RUN dotnet publish ./AzureEventGridSimulator/AzureEventGridSimulator.csproj \
     -p:CI=true
 
 # add binary artifact to new runtime-deps only image
-FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine
+FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine@sha256:f6805049ef0969622875474e9f7e6c0e9110c04a03de9d7e76d1fbd907b4324f
 WORKDIR /app
 
 # add tzdata incase we want to set the timezone

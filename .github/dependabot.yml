@@ -7,6 +7,11 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 10
+    # Version updates wait until a release has been public for a while, so a hijacked package
+    # version is usually caught and pulled before Dependabot offers it. Security updates ignore this.
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
     commit-message:
       prefix: "deps(nuget)"
     labels:
@@ -26,6 +31,8 @@ updates:
       interval: "weekly"
       day: "monday"
     open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
     commit-message:
       prefix: "deps(actions)"
     labels:
@@ -33,5 +40,24 @@ updates:
       - "github-actions"
     groups:
       actions:
+        patterns:
+          - "*"
+
+  # Keeps the digest-pinned base images in docker/Dockerfile up to date
+  - package-ecosystem: "docker"
+    directory: "/docker"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "deps(docker)"
+    labels:
+      - "dependencies"
+      - "docker"
+    groups:
+      base-images:
         patterns:
           - "*"
