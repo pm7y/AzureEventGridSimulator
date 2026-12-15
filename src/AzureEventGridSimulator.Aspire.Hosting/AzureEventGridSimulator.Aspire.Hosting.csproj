@@ -29,5 +29,6 @@
         <PackageReference Include="Aspire.Hosting" />
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+        <PackageReference Include="System.Text.Json" VersionOverride="10.0.16" />
     </ItemGroup>
 </Project>
