@@ -70,6 +70,10 @@ jobs:
     # Only dispatches the publish workflows
     permissions:
       actions: write
+    # The tag reaches the scripts through the environment, not template expansion, so it's
+    # passed as data and can never become code.
+    env:
+      TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
 
     steps:
       - name: Trigger GitHub Release (binaries)
@@ -82,7 +86,7 @@ jobs:
               workflow_id: 'release.yml',
               ref: 'master',
               inputs: {
-                tag_name: '${{ needs.release-please.outputs.tag_name }}'
+                tag_name: process.env.TAG_NAME
               }
             });
 
@@ -96,7 +100,7 @@ jobs:
               workflow_id: 'nuget-release.yml',
               ref: 'master',
               inputs: {
-                tag_name: '${{ needs.release-please.outputs.tag_name }}'
+                tag_name: process.env.TAG_NAME
               }
             });
 
@@ -110,6 +114,6 @@ jobs:
               workflow_id: 'docker-release.yml',
               ref: 'master',
               inputs: {
-                tag_name: '${{ needs.release-please.outputs.tag_name }}'
+                tag_name: process.env.TAG_NAME
               }
             });

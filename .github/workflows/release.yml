@@ -174,12 +174,16 @@ jobs:
         with:
           subject-path: release-assets/*.zip
 
+      # The runner's own gh CLI, so no third-party action holds the write token. The release
+      # already exists (release-please creates it), and --clobber replaces assets of the same name
+      # when a release is rebuilt. failglob fails the step if an expected file is missing.
       - name: Upload release artifacts
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
-        with:
-          name: ${{ env.VERSION_NUMBER }}
-          tag_name: ${{ env.VERSION_NUMBER }}
-          files: |
-            release-assets/*.zip
-            release-assets/*.zip.sha256
-          fail_on_unmatched_files: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s failglob
+          gh release upload "$VERSION_NUMBER" \
+            release-assets/*.zip \
+            release-assets/*.zip.sha256 \
+            --clobber \
+            --repo "$GITHUB_REPOSITORY"
