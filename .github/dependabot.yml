@@ -52,6 +52,11 @@ updates:
     open-pull-requests-limit: 5
     cooldown:
       default-days: 7
+    # Only refresh the digests of the pinned tags. A new .NET major version (10.0 -> 11.0) is a
+    # deliberate upgrade: change the Dockerfile tags together with the TargetFramework and global.json.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "deps(docker)"
     labels:
