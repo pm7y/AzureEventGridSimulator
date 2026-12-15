@@ -1,5 +1,35 @@
 # Changelog
 
+## [6.1.1](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.0...6.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **docker:** apply Alpine security updates and scan the image with Grype ([#379](https://github.com/pm7y/AzureEventGridSimulator/issues/379)) ([e50923d](https://github.com/pm7y/AzureEventGridSimulator/commit/e50923dedd7bbf8c2bd5accd1e6368e0b4eeed29))
+
+
+### Dependencies
+
+* **actions:** bump danielpalme/ReportGenerator-GitHub-Action from 5.5.12 to 5.6.0 in the actions group ([#349](https://github.com/pm7y/AzureEventGridSimulator/issues/349)) ([48a65bd](https://github.com/pm7y/AzureEventGridSimulator/commit/48a65bdc4f89b558ee804b6367efd58ac59a59b2))
+* **actions:** bump the actions group with 3 updates ([#364](https://github.com/pm7y/AzureEventGridSimulator/issues/364)) ([5bed988](https://github.com/pm7y/AzureEventGridSimulator/commit/5bed988379e86053e63dccd8b86e2b8a0ebc7717))
+* **actions:** bump the actions group with 4 updates ([#362](https://github.com/pm7y/AzureEventGridSimulator/issues/362)) ([7bbb25b](https://github.com/pm7y/AzureEventGridSimulator/commit/7bbb25b3e75a658020ae4981a36440195cdf01c4))
+* **actions:** bump the actions group with 5 updates ([#369](https://github.com/pm7y/AzureEventGridSimulator/issues/369)) ([f727d31](https://github.com/pm7y/AzureEventGridSimulator/commit/f727d318cd262ff0ffd66eb6419cd40ca9b64d4b))
+* **nuget:** bump Aspire to 13.6.5 ([#346](https://github.com/pm7y/AzureEventGridSimulator/issues/346)) ([08d2d65](https://github.com/pm7y/AzureEventGridSimulator/commit/08d2d654e4eaace444984427b532d68fb9cfb535))
+* **nuget:** Bump Aspire.Hosting.AppHost and 8 others ([#365](https://github.com/pm7y/AzureEventGridSimulator/issues/365)) ([df63a89](https://github.com/pm7y/AzureEventGridSimulator/commit/df63a890edd29b094d8ecccb6d13516ed2d60159))
+* **nuget:** Bump Aspire.Hosting.AppHost from 13.6.5 to 17.0.0 ([#355](https://github.com/pm7y/AzureEventGridSimulator/issues/355)) ([a4e5b6a](https://github.com/pm7y/AzureEventGridSimulator/commit/a4e5b6aa88e4c05c5e10537bab26a9ff17f7c6a9))
+* **nuget:** Bump coverlet.collector and 9 others ([#353](https://github.com/pm7y/AzureEventGridSimulator/issues/353)) ([1914c3f](https://github.com/pm7y/AzureEventGridSimulator/commit/1914c3f3bed38c2a0548061e4e24f4df00aa3b34))
+* **nuget:** Bump MessagePack from 3.1.12 to 4.0.0 ([#366](https://github.com/pm7y/AzureEventGridSimulator/issues/366)) ([710d996](https://github.com/pm7y/AzureEventGridSimulator/commit/710d996d4ab31560c688cdd3030c940a0fa76636))
+* **nuget:** Bump Microsoft.Extensions.ServiceDiscovery from 10.11.0 to 11.0.0 ([#351](https://github.com/pm7y/AzureEventGridSimulator/issues/351)) ([3ac46a4](https://github.com/pm7y/AzureEventGridSimulator/commit/3ac46a4dec43a0245a013f5174d03c56789e18c5))
+* **nuget:** Bump Serilog.AspNetCore from 10.0.0 to 11.0.1 ([#371](https://github.com/pm7y/AzureEventGridSimulator/issues/371)) ([38a5480](https://github.com/pm7y/AzureEventGridSimulator/commit/38a5480bd009dd29501471b3d819cc3d44997bf0))
+* **nuget:** Bump Serilog.Settings.Configuration from 10.0.1 to 11.0.0 ([#361](https://github.com/pm7y/AzureEventGridSimulator/issues/361)) ([ed851f5](https://github.com/pm7y/AzureEventGridSimulator/commit/ed851f50c2cc46b0b82ed8577e2520093f08a3f3))
+* **nuget:** Bump Serilog.Sinks.File from 7.0.0 to 8.0.0 ([#368](https://github.com/pm7y/AzureEventGridSimulator/issues/368)) ([aa62510](https://github.com/pm7y/AzureEventGridSimulator/commit/aa625108a956d607d881b101f68e53410813c84a))
+* **nuget:** Bump System.Security.Cryptography.Pkcs from 10.0.14 to 11.0.0 ([#352](https://github.com/pm7y/AzureEventGridSimulator/issues/352)) ([13670d2](https://github.com/pm7y/AzureEventGridSimulator/commit/13670d2a55fe325ab36342e4cb52b3e37ec18265))
+* **nuget:** Bump System.Text.Json from 10.0.14 to 10.0.16 ([#373](https://github.com/pm7y/AzureEventGridSimulator/issues/373)) ([6888c2a](https://github.com/pm7y/AzureEventGridSimulator/commit/6888c2a2b16b59dc725e62babcb41a773de032fd))
+* **nuget:** Bump the minor-and-patch group with 11 updates ([#350](https://github.com/pm7y/AzureEventGridSimulator/issues/350)) ([27efb59](https://github.com/pm7y/AzureEventGridSimulator/commit/27efb5964ee0892b4a6b18d7c3bbffc76b35e6e8))
+* **nuget:** Bump the minor-and-patch group with 2 updates ([#380](https://github.com/pm7y/AzureEventGridSimulator/issues/380)) ([b723e34](https://github.com/pm7y/AzureEventGridSimulator/commit/b723e34ae7af9109ae879cd8584226eeceaadbc4))
+* **nuget:** Bump the minor-and-patch group with 3 updates ([#376](https://github.com/pm7y/AzureEventGridSimulator/issues/376)) ([f3ecbf8](https://github.com/pm7y/AzureEventGridSimulator/commit/f3ecbf8275e40f256c3864ff543046ebfee00628))
+* **nuget:** Bump the minor-and-patch group with 5 updates ([#363](https://github.com/pm7y/AzureEventGridSimulator/issues/363)) ([73b30e6](https://github.com/pm7y/AzureEventGridSimulator/commit/73b30e61aba5d695eb4d58a8e56847b9b0958a7a))
+
 ## [6.1.0](https://github.com/pm7y/AzureEventGridSimulator/compare/6.0.0...6.1.0) (2026-11-10)
 
 
