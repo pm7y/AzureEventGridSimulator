@@ -37,9 +37,12 @@ RUN dotnet publish ./AzureEventGridSimulator/AzureEventGridSimulator.csproj \
 FROM mcr.microsoft.com/dotnet/runtime-deps:10.0-alpine@sha256:f6805049ef0969622875474e9f7e6c0e9110c04a03de9d7e76d1fbd907b4324f
 WORKDIR /app
 
-# add tzdata incase we want to set the timezone
+# apply Alpine's security fixes, so the image doesn't wait for Microsoft to rebuild the base image
+# (container scanning finds these; Dependabot only updates the pinned digest), then add tzdata
+# incase we want to set the timezone
 # hadolint ignore=DL3018
-RUN apk add --no-cache tzdata
+RUN apk upgrade --no-cache \
+    && apk add --no-cache tzdata
 
 ENV ASPNETCORE_URLS=
 
