@@ -54,6 +54,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.VERSION_NUMBER }}
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -62,37 +63,37 @@ jobs:
 
       - name: Restore dependencies
         run: |
-          dotnet restore ${{ env.PROJECT_PATH }}
-          dotnet restore ${{ env.HOSTING_PROJECT_PATH }}
+          dotnet restore "$PROJECT_PATH"
+          dotnet restore "$HOSTING_PROJECT_PATH"
 
       - name: Build
         run: >-
-          dotnet build ${{ env.PROJECT_PATH }}
-          --configuration ${{ env.CONFIGURATION }}
+          dotnet build "$PROJECT_PATH"
+          --configuration "$CONFIGURATION"
           --no-restore
-          /p:Version=${{ env.VERSION_NUMBER }}
+          "/p:Version=$VERSION_NUMBER"
 
       - name: Build Aspire hosting package
         run: >-
-          dotnet build ${{ env.HOSTING_PROJECT_PATH }}
-          --configuration ${{ env.CONFIGURATION }}
+          dotnet build "$HOSTING_PROJECT_PATH"
+          --configuration "$CONFIGURATION"
           --no-restore
-          /p:Version=${{ env.VERSION_NUMBER }}
+          "/p:Version=$VERSION_NUMBER"
 
       - name: Pack
         run: >-
-          dotnet pack ${{ env.PROJECT_PATH }}
-          --configuration ${{ env.CONFIGURATION }}
+          dotnet pack "$PROJECT_PATH"
+          --configuration "$CONFIGURATION"
           --no-build
-          /p:Version=${{ env.VERSION_NUMBER }}
+          "/p:Version=$VERSION_NUMBER"
           --output ./nupkg
 
       - name: Pack Aspire hosting package
         run: >-
-          dotnet pack ${{ env.HOSTING_PROJECT_PATH }}
-          --configuration ${{ env.CONFIGURATION }}
+          dotnet pack "$HOSTING_PROJECT_PATH"
+          --configuration "$CONFIGURATION"
           --no-build
-          /p:Version=${{ env.VERSION_NUMBER }}
+          "/p:Version=$VERSION_NUMBER"
           --output ./nupkg
 
       # Trusted Publishing: nuget.org checks this run against the policy registered for this

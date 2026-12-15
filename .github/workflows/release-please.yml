@@ -37,11 +37,13 @@ jobs:
       # starts no workflows and the pull_request run waits for a maintainer to approve it. Code
       # scanning protection blocks the merge until results exist. A GITHUB_TOKEN workflow_dispatch
       # does start a run, so dispatch CodeQL on the release branch whenever release-please creates
-      # or updates the PR.
+      # or updates the PR. CI is dispatched too, so its build and test checks report on the release
+      # PR and can be required by the master ruleset.
       # A failed dispatch must not fail this job: one run can both create a release and update the
       # PR, and trigger-release-workflows is skipped unless this job succeeds. If it fails, approve
-      # the PR's CodeQL run or run `gh workflow run codeql.yml --ref <release-branch>` instead.
-      - name: Run CodeQL on the release PR branch
+      # the PR's CodeQL and CI runs, or run `gh workflow run codeql.yml --ref <release-branch>` and
+      # `gh workflow run ci.yml --ref <release-branch>` instead.
+      - name: Run CodeQL and CI on the release PR branch
         if: steps.release.outputs.prs_created == 'true'
         continue-on-error: true
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
@@ -49,12 +51,15 @@ jobs:
           PR: ${{ steps.release.outputs.pr }}
         with:
           script: |
-            await github.rest.actions.createWorkflowDispatch({
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              workflow_id: 'codeql.yml',
-              ref: JSON.parse(process.env.PR).headBranchName
-            });
+            const ref = JSON.parse(process.env.PR).headBranchName;
+            for (const workflow_id of ['codeql.yml', 'ci.yml']) {
+              await github.rest.actions.createWorkflowDispatch({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                workflow_id,
+                ref
+              });
+            }
 
   trigger-release-workflows:
     name: "AEGS: Trigger Release Workflows"
