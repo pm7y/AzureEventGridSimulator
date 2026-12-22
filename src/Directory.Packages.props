@@ -46,5 +46,6 @@
         <PackageVersion Include="xunit" Version="2.9.3" />
         <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
         <PackageVersion Include="coverlet.collector" Version="10.1.1" />
+        <PackageVersion Include="YamlDotNet" Version="18.1.2" />
     </ItemGroup>
 </Project>
