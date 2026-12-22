@@ -20,6 +20,7 @@
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
         <PackageReference Include="System.Security.Cryptography.Pkcs" />
+        <PackageReference Include="YamlDotNet" />
     </ItemGroup>
 
     <!-- Set ASPIRE_ENABLED=true to include ServiceDefaults in the build -->

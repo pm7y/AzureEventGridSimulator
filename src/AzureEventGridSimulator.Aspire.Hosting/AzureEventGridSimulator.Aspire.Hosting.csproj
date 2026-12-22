@@ -30,5 +30,6 @@
         <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
         <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
         <PackageReference Include="System.Text.Json" VersionOverride="10.0.16" />
+        <PackageReference Include="YamlDotNet" />
     </ItemGroup>
 </Project>
