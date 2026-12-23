@@ -193,6 +193,12 @@ public static class AzureEventGridSimulatorBuilderExtensions
         var endpoint = target.GetEndpoint(endpointName ?? GetDefaultEndpointName(target.Resource));
         var relativePath = path.StartsWith('/') ? path : $"/{path}";
 
+        // The same as ReferenceExpression.Create($"{endpoint}{relativePath}"), which CodeQL
+        // mistakes for a call to the endpoint's ToString()
+        var url = new ReferenceExpressionBuilder();
+        url.AppendFormatted(endpoint);
+        url.AppendFormatted(relativePath);
+
         var headers = new WebhookHeadersBuilder();
         configureHeaders(headers);
 
@@ -200,7 +206,7 @@ public static class AzureEventGridSimulatorBuilderExtensions
             "http",
             name,
             [
-                ("endpoint", ReferenceExpression.Create($"{endpoint}{relativePath}")),
+                ("endpoint", url.Build()),
                 ("disableValidation", disableValidation ? "true" : "false"),
                 .. headers.Settings.Select(s => (s.Key, s.Value)),
             ]
