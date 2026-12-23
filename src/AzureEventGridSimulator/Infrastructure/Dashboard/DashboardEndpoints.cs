@@ -39,7 +39,12 @@ public static class DashboardEndpoints
     /// </summary>
     private static IResult GetEventById(string id, IEventHistoryService eventHistoryService)
     {
-        var evt = eventHistoryService.GetEvent(id);
+        // Kestrel decodes everything in the path except %2F, so a '/' in the id arrives as "%2F".
+        // Try the id as it came first, because it could really contain "%2F".
+        var evt = eventHistoryService.GetEvent(id)
+            ?? eventHistoryService.GetEvent(
+                id.Replace("%2F", "/", StringComparison.OrdinalIgnoreCase)
+            );
         if (evt == null)
         {
             return Results.NotFound();
