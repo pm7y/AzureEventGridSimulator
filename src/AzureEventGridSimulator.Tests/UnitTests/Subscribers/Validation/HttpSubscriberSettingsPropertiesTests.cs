@@ -110,6 +110,43 @@ public class HttpSubscriberSettingsPropertiesTests
         settings.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
     }
 
+    [Theory]
+    [InlineData(SubscriptionValidationStatus.ValidationEventSent)]
+    [InlineData(SubscriptionValidationStatus.AwaitingManualAction)]
+    [InlineData(SubscriptionValidationStatus.ValidationFailed)]
+    public void GivenValidatedSubscriber_WhenAnotherStatusIsTried_ThenItStaysValidated(
+        SubscriptionValidationStatus status
+    )
+    {
+        var settings = new HttpSubscriberSettings
+        {
+            Name = "TestSubscriber",
+            Endpoint = "https://example.com",
+            ValidationStatus = SubscriptionValidationStatus.ValidationSuccessful,
+        };
+
+        settings.TrySetValidationStatus(status).ShouldBeFalse();
+
+        settings.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+    }
+
+    [Fact]
+    public void GivenSubscriberNotValidatedYet_WhenStatusIsTried_ThenStatusIsStored()
+    {
+        var settings = new HttpSubscriberSettings
+        {
+            Name = "TestSubscriber",
+            Endpoint = "https://example.com",
+            ValidationStatus = SubscriptionValidationStatus.ValidationEventSent,
+        };
+
+        settings
+            .TrySetValidationStatus(SubscriptionValidationStatus.AwaitingManualAction)
+            .ShouldBeTrue();
+
+        settings.ValidationStatus.ShouldBe(SubscriptionValidationStatus.AwaitingManualAction);
+    }
+
     [Fact]
     public void GivenNewSubscriber_ThenDisableValidationIsFalse()
     {

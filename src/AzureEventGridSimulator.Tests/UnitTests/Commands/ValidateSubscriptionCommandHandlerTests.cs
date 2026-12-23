@@ -104,15 +104,15 @@ public class ValidateSubscriptionCommandHandlerTests
     }
 
     [Fact]
-    public async Task GivenValidationCodeAtTheEndOfTheFiveMinuteWindow_WhenHandled_ThenReturnsTrue()
+    public async Task GivenValidationCodeAtTheEndOfTheTenMinuteWindow_WhenHandled_ThenReturnsTrue()
     {
-        // The five-minute window runs from the subscriber's CreatedAt, measured on the
+        // The ten-minute window runs from the subscriber's CreatedAt, measured on the
         // handler's clock, and includes its last instant
         var subscriber = CreateHttpSubscriber("https://example.com/webhook");
         var topic = CreateTopicWithSubscriber(subscriber);
         var command = new ValidateSubscriptionCommand(topic, subscriber.ValidationCode);
         var handler = new ValidateSubscriptionCommandHandler(
-            new FakeTimeProvider(CreatedAt.AddMinutes(5)),
+            new FakeTimeProvider(CreatedAt.AddMinutes(10)),
             _logger
         );
 
@@ -123,14 +123,14 @@ public class ValidateSubscriptionCommandHandlerTests
     }
 
     [Fact]
-    public async Task GivenValidationCodeAfterFiveMinutes_WhenHandled_ThenReturnsFalseAndStatusUnchanged()
+    public async Task GivenValidationCodeAfterTenMinutes_WhenHandled_ThenReturnsFalseAndStatusUnchanged()
     {
-        // One tick past the five-minute window that starts at the subscriber's CreatedAt
+        // One tick past the ten-minute window that starts at the subscriber's CreatedAt
         var subscriber = CreateHttpSubscriber("https://example.com/webhook");
         var topic = CreateTopicWithSubscriber(subscriber);
         var command = new ValidateSubscriptionCommand(topic, subscriber.ValidationCode);
         var handler = new ValidateSubscriptionCommandHandler(
-            new FakeTimeProvider(CreatedAt.AddMinutes(5).AddTicks(1)),
+            new FakeTimeProvider(CreatedAt.AddMinutes(10).AddTicks(1)),
             _logger
         );
 
@@ -205,6 +205,54 @@ public class ValidateSubscriptionCommandHandlerTests
         result.ShouldBeTrue();
         subscriber1.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
         subscriber2.ValidationStatus.ShouldBe(default);
+    }
+
+    [Fact]
+    public async Task GivenEnabledAndDisabledSubscribersSharingAnEndpoint_WhenHandled_ThenEveryEnabledOneIsValidated()
+    {
+        // The code is derived from the endpoint, so these all have the same one
+        const string endpoint = "https://example.com/webhook";
+        var disabled = new HttpSubscriberSettings
+        {
+            Name = "Disabled",
+            Endpoint = endpoint,
+            Disabled = true,
+            CreatedAt = CreatedAt,
+        };
+        var subscriber1 = CreateHttpSubscriber(endpoint);
+        var subscriber2 = CreateHttpSubscriber(endpoint);
+        var topic = new TopicSettings
+        {
+            Name = "TestTopic",
+            Port = 60101,
+            Key = "TestKey",
+            Subscribers = new SubscribersSettings { Http = [disabled, subscriber1, subscriber2] },
+        };
+        var command = new ValidateSubscriptionCommand(topic, subscriber1.ValidationCode);
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.ShouldBeTrue();
+        subscriber1.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+        subscriber2.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+        disabled.ValidationStatus.ShouldBe(default);
+    }
+
+    [Fact]
+    public async Task GivenSubscriberAlreadyMarkedAsFailed_WhenHandled_ThenReturnsFalseAndItStaysFailed()
+    {
+        // The timer that ends the validation period can fire just before the clock gets there
+        var subscriber = CreateHttpSubscriber("https://example.com/webhook");
+        subscriber.ValidationStatus = SubscriptionValidationStatus.ValidationFailed;
+        var command = new ValidateSubscriptionCommand(
+            CreateTopicWithSubscriber(subscriber),
+            subscriber.ValidationCode
+        );
+
+        var result = await _handler.Handle(command, CancellationToken.None);
+
+        result.ShouldBeFalse();
+        subscriber.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationFailed);
     }
 
     [Fact]

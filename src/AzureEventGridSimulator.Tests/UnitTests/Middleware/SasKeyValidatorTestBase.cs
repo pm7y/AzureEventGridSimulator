@@ -32,7 +32,12 @@ public abstract class SasKeyValidatorTestBase
         return new SasValidationResult(false, reason);
     }
 
-    protected static string GenerateValidSasToken(
+    /// <summary>
+    ///     Mints a token in the simulator's original form: a Unix-seconds expiry, signed over
+    ///     "{resource}\n{expiry}". The Azure SDK and the Microsoft Learn samples don't produce this
+    ///     form; see <see cref="SasKeyValidatorDateExpiryTokenTests" /> for theirs.
+    /// </summary>
+    protected static string GenerateEpochSasToken(
         string key,
         string resource,
         DateTimeOffset expiry

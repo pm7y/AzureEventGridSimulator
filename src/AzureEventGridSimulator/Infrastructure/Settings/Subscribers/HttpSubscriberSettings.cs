@@ -14,6 +14,9 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     // not caching a failure (e.g. a null Endpoint throws again on the next read).
     private readonly Lazy<Guid> _validationCode;
 
+    private readonly Lock _validationStatusLock = new();
+    private SubscriptionValidationStatus _validationStatus;
+
     public HttpSubscriberSettings()
     {
         _validationCode = new Lazy<Guid>(GetValidationCode, LazyThreadSafetyMode.PublicationOnly);
@@ -26,7 +29,23 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     public bool DisableValidation { get; init; }
 
     [JsonIgnore]
-    public SubscriptionValidationStatus ValidationStatus { get; set; }
+    public SubscriptionValidationStatus ValidationStatus
+    {
+        get
+        {
+            lock (_validationStatusLock)
+            {
+                return _validationStatus;
+            }
+        }
+        set
+        {
+            lock (_validationStatusLock)
+            {
+                _validationStatus = value;
+            }
+        }
+    }
 
     [JsonIgnore]
     public Guid ValidationCode => _validationCode.Value;
@@ -35,11 +54,19 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     public override string SubscriberType => "http";
 
     /// <summary>
-    ///     Gets when these settings were created, which starts the 5-minute validation window.
+    ///     How long after <see cref="CreatedAt" /> the subscriber can be validated, by returning the
+    ///     validation code or by a call to the validation URL. Azure's validation URL lasts as long.
+    /// </summary>
+    internal static readonly TimeSpan ValidationPeriod = TimeSpan.FromMinutes(10);
+
+    /// <summary>
+    ///     Gets when these settings were created, which starts the <see cref="ValidationPeriod" />.
     ///     It's stamped from the wall clock because the settings are bound and validated at
     ///     startup, before a <see cref="TimeProvider" /> can be resolved. Tests can set it.
     /// </summary>
     internal DateTimeOffset CreatedAt { get; init; } = DateTimeOffset.UtcNow;
+
+    internal DateTimeOffset ValidationPeriodEnd => CreatedAt + ValidationPeriod;
 
     public override void Validate()
     {
@@ -74,11 +101,55 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     ///     The current UTC time.
     /// </param>
     /// <returns>
-    ///     True if the 5-minute validation window has expired.
+    ///     True if the <see cref="ValidationPeriod" /> is over.
     /// </returns>
     public bool ValidationPeriodExpired(DateTimeOffset now)
     {
-        return now > CreatedAt.AddMinutes(5);
+        return now > ValidationPeriodEnd;
+    }
+
+    /// <summary>
+    ///     Sets <see cref="ValidationStatus" /> unless the subscriber has already been validated. The
+    ///     check and the change are one step, because the validation URL can be called at any time.
+    /// </summary>
+    /// <returns>
+    ///     False if the subscriber was already validated, in which case nothing changes.
+    /// </returns>
+    internal bool TrySetValidationStatus(SubscriptionValidationStatus status)
+    {
+        lock (_validationStatusLock)
+        {
+            if (_validationStatus == SubscriptionValidationStatus.ValidationSuccessful)
+            {
+                return false;
+            }
+
+            _validationStatus = status;
+            return true;
+        }
+    }
+
+    /// <summary>
+    ///     Validates the subscriber because its validation URL was called.
+    /// </summary>
+    /// <returns>
+    ///     False if the call came too late, in which case nothing changes.
+    /// </returns>
+    internal bool TryValidateManually(DateTimeOffset now)
+    {
+        lock (_validationStatusLock)
+        {
+            if (
+                ValidationPeriodExpired(now)
+                || _validationStatus == SubscriptionValidationStatus.ValidationFailed
+            )
+            {
+                return false;
+            }
+
+            _validationStatus = SubscriptionValidationStatus.ValidationSuccessful;
+            return true;
+        }
     }
 
     public Guid GetValidationCode()

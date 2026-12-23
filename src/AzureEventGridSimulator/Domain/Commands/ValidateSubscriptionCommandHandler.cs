@@ -1,5 +1,4 @@
 ﻿using AzureEventGridSimulator.Infrastructure.Mediator;
-using AzureEventGridSimulator.Infrastructure.Settings;
 
 namespace AzureEventGridSimulator.Domain.Commands;
 
@@ -13,31 +12,36 @@ public class ValidateSubscriptionCommandHandler(
         CancellationToken cancellationToken
     )
     {
-        // Only HTTP subscribers need validation (Service Bus doesn't use webhook validation)
-        var subscriber = request.Topic.Subscribers.HttpSubscribers.FirstOrDefault(s =>
-            s.ValidationCode == request.ValidationCode
-        );
+        var now = timeProvider.GetUtcNow();
 
-        if (
-            subscriber != null
-            && subscriber.ValidationCode == request.ValidationCode
-            && !subscriber.ValidationPeriodExpired(timeProvider.GetUtcNow())
-        )
+        // Only HTTP subscribers need validation (Service Bus doesn't use webhook validation).
+        // Subscribers with the same endpoint share a code, so it can validate more than one.
+        var validated = request
+            .Topic.Subscribers.HttpSubscribers.Where(s =>
+                !s.Disabled
+                && s.ValidationCode == request.ValidationCode
+                && s.TryValidateManually(now)
+            )
+            .ToList();
+
+        foreach (var subscriber in validated)
         {
-            subscriber.ValidationStatus = SubscriptionValidationStatus.ValidationSuccessful;
             logger.LogInformation(
                 "Subscription {SubscriptionName} on topic {TopicName} was successfully validated",
                 subscriber.Name,
                 request.Topic.Name
             );
+        }
 
+        if (validated.Count > 0)
+        {
             return Task.FromResult(true);
         }
 
         logger.LogWarning(
             "Validation failed for code {ValidationCode} on topic {TopicName}",
             request.ValidationCode,
-            request.Topic?.Name
+            request.Topic.Name
         );
         return Task.FromResult(false);
     }

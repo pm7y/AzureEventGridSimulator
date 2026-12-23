@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Infrastructure.Settings.Subscribers;
@@ -188,14 +187,20 @@ public class DeliveryPropertyResolver
     }
 
     /// <summary>
-    ///     Converts a JsonElement to an appropriate .NET type for use as a Service Bus message property.
+    ///     Converts a JsonElement to an appropriate .NET type for use as a Service Bus or Event Hub
+    ///     message property. Only an ISO 8601 date/time or a hyphenated GUID is converted from a
+    ///     string; any other string keeps the exact text that was sent.
     /// </summary>
     private static object? ConvertJsonElement(JsonElement element)
     {
         return element.ValueKind switch
         {
-            JsonValueKind.String when TryParseDateTime(element.GetString(), out var dt) => dt,
-            JsonValueKind.String when TryParseGuid(element.GetString(), out var guid) => guid,
+            // No offset is read as UTC, so the result doesn't depend on this machine's time zone
+            JsonValueKind.String
+                when element.TryGetDateTime(out var utc) && utc.Kind == DateTimeKind.Unspecified =>
+                new DateTimeOffset(utc, TimeSpan.Zero),
+            JsonValueKind.String when element.TryGetDateTimeOffset(out var dt) => dt,
+            JsonValueKind.String when element.TryGetGuid(out var guid) => guid,
             JsonValueKind.String => element.GetString(),
             JsonValueKind.Number when element.TryGetInt64(out var l) => l,
             JsonValueKind.Number => element.GetDouble(),
@@ -205,27 +210,5 @@ public class DeliveryPropertyResolver
             // Objects and arrays: compact JSON re-escaped by the default encoder
             _ => JsonSerializer.Serialize(element),
         };
-    }
-
-    private static bool TryParseDateTime(string? value, out DateTimeOffset result)
-    {
-        result = default;
-        if (string.IsNullOrEmpty(value))
-        {
-            return false;
-        }
-
-        return DateTimeOffset.TryParse(value, CultureInfo.InvariantCulture, out result);
-    }
-
-    private static bool TryParseGuid(string? value, out Guid result)
-    {
-        result = Guid.Empty;
-        if (string.IsNullOrEmpty(value))
-        {
-            return false;
-        }
-
-        return Guid.TryParse(value, out result);
     }
 }

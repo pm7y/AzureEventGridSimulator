@@ -152,7 +152,8 @@ public class Program
 
             var mediator = app.ApplicationServices.GetRequiredService<IMediator>();
 
-            // Pass the stopping token so Ctrl-C isn't held up by a subscriber that doesn't answer
+            // Pass the stopping token so Ctrl-C isn't held up by a subscriber that doesn't answer.
+            // This waits for the first attempts only: SubscriptionValidationRetryService runs the rest
             await mediator.Send(
                 new ValidateAllSubscriptionsCommand(),
                 lifetime.ApplicationStopping
@@ -369,6 +370,10 @@ public class Program
 
         builder.Services.AddScoped<SasKeyValidator>();
         builder.Services.AddSingleton<ValidationIpAddressProvider>();
+        builder.Services.AddSingleton<SubscriptionValidationRetryService>();
+        builder.Services.AddHostedService(sp =>
+            sp.GetRequiredService<SubscriptionValidationRetryService>()
+        );
 
         builder
             .Services.AddControllers(options =>

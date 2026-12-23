@@ -170,29 +170,51 @@ public class SasKeyValidator(TimeProvider timeProvider, ILogger<SasKeyValidator>
             return new SasValidationResult(false, SasValidationFailureReason.InvalidTokenFormat);
         }
 
-        // Parse expiration as Unix epoch seconds. A value that isn't a number is reported as
-        // expired, which is the 401 message users have always had for it.
-        if (!long.TryParse(expiration, out var expiryEpoch))
+        DateTimeOffset expiresOn;
+        string stringToSign;
+
+        if (long.TryParse(expiration, out var expiryEpoch))
         {
+            // A number too large or small to be a date (such as an expiry in milliseconds) would
+            // make FromUnixTimeSeconds throw, so reject it as a malformed token
+            if (expiryEpoch < MinExpiryEpoch || expiryEpoch > MaxExpiryEpoch)
+            {
+                return new SasValidationResult(
+                    false,
+                    SasValidationFailureReason.InvalidTokenFormat
+                );
+            }
+
+            // Microsoft's docs describe this form in pseudo-code, but their samples and SDK don't
+            // produce it, and it's unverified whether Azure accepts it. The simulator always has,
+            // so it's kept for anyone already using such tokens.
+            expiresOn = DateTimeOffset.FromUnixTimeSeconds(expiryEpoch);
+            stringToSign = $"{HttpUtility.UrlDecode(resource)}\n{expiration}";
+        }
+        else if (
+            DateTimeOffset.TryParse(
+                expiration,
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.AssumeUniversal,
+                out expiresOn
+            )
+        )
+        {
+            // The form real clients send. The Azure SDK writes an en-US date with an offset; the
+            // samples in Microsoft's docs write a UTC date without one, hence AssumeUniversal.
+            stringToSign = RemoveSignature(token);
+        }
+        else
+        {
+            // Reported as expired, which is the 401 message users have always had for an expiry
+            // that can't be read
             return new SasValidationResult(false, SasValidationFailureReason.TokenExpired);
         }
 
-        // A number too large or small to be a date (such as an expiry in milliseconds) would
-        // make FromUnixTimeSeconds throw, so reject it as a malformed token
-        if (expiryEpoch < MinExpiryEpoch || expiryEpoch > MaxExpiryEpoch)
-        {
-            return new SasValidationResult(false, SasValidationFailureReason.InvalidTokenFormat);
-        }
-
-        if (DateTimeOffset.FromUnixTimeSeconds(expiryEpoch) <= timeProvider.GetUtcNow())
+        if (expiresOn <= timeProvider.GetUtcNow())
         {
             return new SasValidationResult(false, SasValidationFailureReason.TokenExpired);
         }
-
-        // The string to sign is: {resource}\n{expiryEpoch}
-        // This matches Azure Event Grid's SAS token format
-        var decodedResource = HttpUtility.UrlDecode(resource);
-        var stringToSign = $"{decodedResource}\n{expiration}";
 
         try
         {
@@ -218,9 +240,8 @@ public class SasKeyValidator(TimeProvider timeProvider, ILogger<SasKeyValidator>
                 SanitizeForLogging(signature)
             );
             logger.LogDebug(
-                "The SAS token signature was checked against the string-to-sign '{Resource}\\n{Expiry}' (the decoded resource and the expiry, separated by a newline)",
-                SanitizeForLogging(decodedResource),
-                SanitizeForLogging(expiration)
+                "The SAS token signature was checked against the string-to-sign '{StringToSign}'",
+                SanitizeForLogging(stringToSign)
             );
 
             return new SasValidationResult(false, SasValidationFailureReason.SignatureMismatch);
@@ -229,6 +250,19 @@ public class SasKeyValidator(TimeProvider timeProvider, ILogger<SasKeyValidator>
         {
             return new SasValidationResult(false, SasValidationFailureReason.InvalidBase64);
         }
+    }
+
+    /// <summary>
+    ///     Gets the part of a token that its signature covers. The text is kept exactly as it was
+    ///     sent, because clients differ in how they URL-encode it (%3a or %3A, for example) and
+    ///     re-encoding it would change the signature.
+    /// </summary>
+    private static string RemoveSignature(string token)
+    {
+        return string.Join(
+            '&',
+            token.Split('&').Where(p => !p.StartsWith("s=", StringComparison.OrdinalIgnoreCase))
+        );
     }
 
     /// <summary>

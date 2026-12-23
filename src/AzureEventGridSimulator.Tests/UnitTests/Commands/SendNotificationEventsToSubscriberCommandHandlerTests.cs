@@ -263,6 +263,7 @@ public class SendNotificationEventsToSubscriberCommandHandlerTests
     [Theory]
     [InlineData(SubscriptionValidationStatus.ValidationEventSent)]
     [InlineData(SubscriptionValidationStatus.ValidationFailed)]
+    [InlineData(SubscriptionValidationStatus.AwaitingManualAction)]
     public async Task GivenHttpSubscriberThatHasNotPassedValidation_WhenHandled_ThenEventIsNotEnqueued(
         SubscriptionValidationStatus validationStatus
     )

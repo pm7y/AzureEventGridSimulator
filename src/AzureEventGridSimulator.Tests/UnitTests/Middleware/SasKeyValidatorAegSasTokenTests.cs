@@ -14,7 +14,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenValidAegSasToken_WhenValidated_ThenReturnsTrue()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -29,7 +29,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenExpiredAegSasToken_WhenValidated_ThenReturnsFalse()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(-5)
@@ -44,7 +44,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenAegSasTokenWithWrongSignature_WhenValidated_ThenReturnsFalse()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             "WrongKey123456789012345=",
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -59,7 +59,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenInvalidAegSasToken_WhenValidated_ThenLogsError()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             "WrongKey123456789012345=",
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -86,7 +86,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
         // would hand anyone who can read the logs a valid token
         var expiry = DateTimeOffset.UtcNow.AddMinutes(5);
         var expectedSignature = HttpUtility
-            .ParseQueryString(GenerateValidSasToken(ValidTopicKey, "http://localhost", expiry))
+            .ParseQueryString(GenerateEpochSasToken(ValidTopicKey, "http://localhost", expiry))
             .Get("s")
             .ShouldNotBeNull();
         var token = $"r=http%3A%2F%2Flocalhost&e={expiry.ToUnixTimeSeconds()}&s=not-the-signature";
@@ -134,7 +134,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenAegSasTokenWithDifferentCase_WhenValidated_ThenHeaderIsFoundCaseInsensitive()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -149,7 +149,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenTokenExpiringExactlyNow_WhenValidated_ThenReturnsFalse()
     {
-        var token = GenerateValidSasToken(ValidTopicKey, "http://localhost", DateTimeOffset.UtcNow);
+        var token = GenerateEpochSasToken(ValidTopicKey, "http://localhost", DateTimeOffset.UtcNow);
         var headers = new HeaderDictionary { { Constants.AegSasTokenHeader, token } };
 
         var result = Validator.Validate(headers, ValidTopicKey);
@@ -160,8 +160,8 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenTokenWithInvalidExpirationFormat_WhenValidated_ThenReturnsFalse()
     {
-        // A non-numeric 'e' is reported as TokenExpired, not InvalidTokenFormat. This pins
-        // today's behaviour: changing the reason would change the 401 message users see.
+        // An 'e' that is neither a number nor a date is reported as TokenExpired, not
+        // InvalidTokenFormat. Changing the reason would change the 401 message users see.
         const string token = "r=http%3A%2F%2Flocalhost&e=not-a-valid-date&s=somesignature";
         var headers = new HeaderDictionary { { Constants.AegSasTokenHeader, token } };
 
@@ -191,7 +191,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenTokenExpiringAtTheLastRepresentableSecond_WhenValidated_ThenReturnsTrue()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.MaxValue
@@ -225,7 +225,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     {
         // The topic key is only base64-decoded to check a token's signature; an aeg-sas-key
         // is compared as a plain string
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -243,7 +243,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
         // A fixed, whole-second clock, so the token's expiry is exactly 'now'
         var now = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var validator = new SasKeyValidator(new FakeTimeProvider(now), Logger);
-        var token = GenerateValidSasToken(ValidTopicKey, "http://localhost", now);
+        var token = GenerateEpochSasToken(ValidTopicKey, "http://localhost", now);
         var headers = new HeaderDictionary { { Constants.AegSasTokenHeader, token } };
 
         var result = validator.Validate(headers, ValidTopicKey);
@@ -256,7 +256,7 @@ public class SasKeyValidatorAegSasTokenTests : SasKeyValidatorTestBase
     {
         var now = new DateTimeOffset(2030, 1, 1, 12, 0, 0, TimeSpan.Zero);
         var validator = new SasKeyValidator(new FakeTimeProvider(now), Logger);
-        var token = GenerateValidSasToken(ValidTopicKey, "http://localhost", now.AddSeconds(1));
+        var token = GenerateEpochSasToken(ValidTopicKey, "http://localhost", now.AddSeconds(1));
         var headers = new HeaderDictionary { { Constants.AegSasTokenHeader, token } };
 
         var result = validator.Validate(headers, ValidTopicKey);

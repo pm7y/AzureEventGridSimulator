@@ -1,4 +1,5 @@
-﻿using System.Text;
+﻿using System.Net;
+using System.Text;
 using System.Text.Json;
 using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Domain.Services;
@@ -16,31 +17,125 @@ public class ValidateAllSubscriptionsCommandHandler(
     IHttpClientFactory httpClientFactory,
     SimulatorSettings simulatorSettings,
     ValidationIpAddressProvider validationIpAddress,
+    SubscriptionValidationRetryService retryService,
     TimeProvider timeProvider
 ) : IRequestHandler<ValidateAllSubscriptionsCommand>
 {
-    public async Task Handle(
-        ValidateAllSubscriptionsCommand request,
+    // Azure's delay between attempts
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    ///     Makes the first attempt to validate each subscriber, all at the same time, and returns
+    ///     when they have all ended. Whatever is left to do after that carries on in the background.
+    /// </summary>
+    public Task Handle(ValidateAllSubscriptionsCommand request, CancellationToken cancellationToken)
+    {
+        // Only HTTP subscribers need validation (Service Bus subscribers don't use webhook validation)
+        var firstAttempts =
+            from topic in simulatorSettings.Topics
+            where !topic.Disabled
+            from subscriber in topic.Subscribers.HttpSubscribers
+            where !subscriber.DisableValidation && !subscriber.Disabled
+            select StartValidationAsync(topic, subscriber, cancellationToken);
+
+        return Task.WhenAll(firstAttempts);
+    }
+
+    private async Task StartValidationAsync(
+        TopicSettings topic,
+        HttpSubscriberSettings subscription,
         CancellationToken cancellationToken
     )
     {
-        foreach (var enabledTopic in simulatorSettings.Topics.Where(o => !o.Disabled))
+        if (!subscription.TrySetValidationStatus(SubscriptionValidationStatus.ValidationEventSent))
         {
-            // Only HTTP subscribers need validation (Service Bus subscribers don't use webhook validation)
-            foreach (
-                var subscriber in enabledTopic.Subscribers.HttpSubscribers.Where(o =>
-                    !o.DisableValidation && !o.Disabled
-                )
+            return;
+        }
+
+        await AttemptValidationAsync(topic, subscription, isFirstAttempt: true, cancellationToken);
+
+        if (subscription.ValidationStatus != SubscriptionValidationStatus.ValidationSuccessful)
+        {
+            // Not after the other first attempts, because one of them may take a minute to time out
+            retryService.Run(stoppingToken =>
+                FinishValidationAsync(topic, subscription, stoppingToken)
+            );
+        }
+    }
+
+    /// <summary>
+    ///     Repeats failed attempts, or waits for a manual validation, until the subscriber is
+    ///     validated or its validation period ends.
+    /// </summary>
+    private async Task FinishValidationAsync(
+        TopicSettings topic,
+        HttpSubscriberSettings subscription,
+        CancellationToken stoppingToken
+    )
+    {
+        var timeLeft = subscription.ValidationPeriodEnd - timeProvider.GetUtcNow();
+        using var validationPeriod = new CancellationTokenSource(
+            timeLeft > TimeSpan.Zero ? timeLeft : TimeSpan.Zero,
+            timeProvider
+        );
+        using var ended = CancellationTokenSource.CreateLinkedTokenSource(
+            validationPeriod.Token,
+            stoppingToken
+        );
+
+        try
+        {
+            while (
+                subscription.ValidationStatus == SubscriptionValidationStatus.ValidationEventSent
             )
             {
-                await ValidateSubscription(enabledTopic, subscriber, cancellationToken);
+                await Task.Delay(RetryDelay, timeProvider, ended.Token);
+
+                // The validation URL may have been called during the delay
+                if (
+                    subscription.ValidationStatus
+                    == SubscriptionValidationStatus.ValidationEventSent
+                )
+                {
+                    await AttemptValidationAsync(
+                        topic,
+                        subscription,
+                        isFirstAttempt: false,
+                        ended.Token
+                    );
+                }
+            }
+
+            if (subscription.ValidationStatus == SubscriptionValidationStatus.AwaitingManualAction)
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, timeProvider, ended.Token);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The simulator is shutting down, so this isn't a failed validation
+        }
+        catch (OperationCanceledException)
+        {
+            if (subscription.TrySetValidationStatus(SubscriptionValidationStatus.ValidationFailed))
+            {
+                logger.LogError(
+                    "Gave up on subscriber '{SubscriberName}', which wasn't validated within {ValidationMinutes} minutes. It won't receive any events until the simulator is restarted and validates it.",
+                    subscription.Name,
+                    HttpSubscriberSettings.ValidationPeriod.TotalMinutes
+                );
             }
         }
     }
 
-    private async Task ValidateSubscription(
+    /// <summary>
+    ///     Sends the validation event once and updates the subscriber's status from the answer. A
+    ///     failed attempt leaves the status as it was, and so does a cancelled one.
+    /// </summary>
+    private async Task AttemptValidationAsync(
         TopicSettings topic,
         HttpSubscriberSettings subscription,
+        bool isFirstAttempt,
         CancellationToken cancellationToken
     )
     {
@@ -90,52 +185,104 @@ public class ValidateAllSubscriptionsCommandHandler(
             );
             request.Headers.Add(Constants.AegDataVersionHeader, evt.DataVersion);
             request.Headers.Add(Constants.AegMetadataVersionHeader, evt.MetadataVersion);
-            request.Headers.Add(Constants.AegDeliveryCountHeader, "0"); // TODO implement re-tries
-
-            subscription.ValidationStatus = SubscriptionValidationStatus.ValidationEventSent;
+            // Azure doesn't document a different count for repeated attempts
+            request.Headers.Add(Constants.AegDeliveryCountHeader, "0");
 
             using var response = await httpClient.SendAsync(request, cancellationToken);
-            response.EnsureSuccessStatusCode();
 
+            // Azure accepts no other status, not even another 2xx
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                throw new HttpRequestException(
+                    $"The subscriber answered with HTTP status {(int)response.StatusCode} instead of 200.",
+                    null,
+                    response.StatusCode
+                );
+            }
+
+            if (await HasValidationCodeAsync(response, subscription, cancellationToken))
+            {
+                if (
+                    subscription.TrySetValidationStatus(
+                        SubscriptionValidationStatus.ValidationSuccessful
+                    )
+                )
+                {
+                    logger.LogInformation(
+                        "Successfully validated subscriber '{SubscriberName}'",
+                        subscription.Name
+                    );
+                }
+            }
+            else if (
+                subscription.TrySetValidationStatus(
+                    SubscriptionValidationStatus.AwaitingManualAction
+                )
+            )
+            {
+                logger.LogWarning(
+                    "Subscriber '{SubscriberName}' accepted the validation event but didn't return the validation code. To validate it, open its manual validation url within {ValidationMinutes} minutes of starting the simulator: {ValidationUrl}",
+                    subscription.Name,
+                    HttpSubscriberSettings.ValidationPeriod.TotalMinutes,
+                    validationUrl
+                );
+            }
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // The simulator is shutting down or the validation period is over, so the attempt
+            // didn't fail. An HttpClient timeout also throws TaskCanceledException, but without
+            // cancelling our token, so it still falls through to the catch below.
+        }
+        catch (Exception ex)
+        {
+            if (subscription.ValidationStatus == SubscriptionValidationStatus.ValidationSuccessful)
+            {
+                // The validation URL was called during the attempt
+                return;
+            }
+
+            if (isFirstAttempt)
+            {
+                logger.LogError(
+                    ex,
+                    "Failed to validate subscriber '{SubscriberName}'. The simulator will keep trying every {RetrySeconds} seconds until {ValidationMinutes} minutes after it started. Or you can disable validation for this subscriber via settings, or open its manual validation url: {ValidationUrl}",
+                    subscription.Name,
+                    RetryDelay.TotalSeconds,
+                    HttpSubscriberSettings.ValidationPeriod.TotalMinutes,
+                    validationUrl
+                );
+            }
+            else
+            {
+                logger.LogDebug(
+                    ex,
+                    "Failed to validate subscriber '{SubscriberName}' again",
+                    subscription.Name
+                );
+            }
+        }
+    }
+
+    private static async Task<bool> HasValidationCodeAsync(
+        HttpResponseMessage response,
+        HttpSubscriberSettings subscription,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
             var text = await response.Content.ReadAsStringAsync(cancellationToken);
             var validationResponse = JsonSerializer.Deserialize<SubscriptionValidationResponse>(
                 text
             );
 
-            if (
-                validationResponse != null
-                && validationResponse.ValidationResponse == subscription.ValidationCode
-            )
-            {
-                subscription.ValidationStatus = SubscriptionValidationStatus.ValidationSuccessful;
-                logger.LogInformation(
-                    "Successfully validated subscriber '{SubscriberName}'",
-                    subscription.Name
-                );
-                return;
-            }
+            return validationResponse?.ValidationResponse == subscription.ValidationCode;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // The simulator is shutting down, so this isn't a failed validation. An HttpClient
-            // timeout also throws TaskCanceledException, but without cancelling our token, so
-            // it still falls through to the catch below.
-            return;
+            // The body isn't JSON, or its charset is unknown (InvalidOperationException)
+            return false;
         }
-        catch (Exception ex)
-        {
-            logger.LogError(
-                ex,
-                "Failed to validate subscriber '{SubscriberName}'. Note that subscriber must be started before the simulator. Or you can disable validation for this subscriber via settings.",
-                subscription.Name
-            );
-            logger.LogInformation(
-                "'{SubscriberName}' manual validation url: {ValidationUrl}",
-                subscription.Name,
-                validationUrl
-            );
-        }
-
-        subscription.ValidationStatus = SubscriptionValidationStatus.ValidationFailed;
     }
 }
