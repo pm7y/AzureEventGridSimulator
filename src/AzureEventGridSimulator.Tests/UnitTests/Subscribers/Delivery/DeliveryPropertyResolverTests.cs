@@ -352,6 +352,85 @@ public class DeliveryPropertyResolverTests
         result?.GetType().ShouldBe(expected?.GetType());
     }
 
+    /// <summary>
+    ///     Resolves "data.code" where the event was sent with the given text between the JSON quotes.
+    /// </summary>
+    private object? ResolveJsonString(string jsonText)
+    {
+        var setting = new DeliveryPropertySettings { Type = "dynamic", Value = "data.code" };
+
+        return _resolver.ResolveProperty(
+            setting,
+            CreateParsedJsonEvent($$"""{ "code": "{{jsonText}}" }""")
+        );
+    }
+
+    [Theory]
+    [InlineData("10-5")]
+    [InlineData("1.2")]
+    [InlineData("12/25")]
+    [InlineData("May 5")]
+    [InlineData("3:15")]
+    [InlineData("2025-01")]
+    [InlineData("2025-01-15 10:30:00Z")]
+    [InlineData(" 2025-01-15T10:30:00Z")]
+    [InlineData("2025-01-15T10:30:00Z ")]
+    // 32 hex digits: a W3C trace id and an MD5 hash
+    [InlineData("0af7651916cd43dd8448eb211c80319c")]
+    [InlineData("D41D8CD98F00B204E9800998ECF8427E")]
+    [InlineData("{7d444840-9dc0-11d1-b245-5ffdce74fad2}")]
+    [InlineData("(7d444840-9dc0-11d1-b245-5ffdce74fad2)")]
+    [InlineData(" 7d444840-9dc0-11d1-b245-5ffdce74fad2")]
+    [InlineData("7d444840-9dc0-11d1-b245-5ffdce74fad2 ")]
+    public void GivenStringThatOnlyResemblesDateOrGuid_WhenResolved_ThenTextIsUnchanged(string text)
+    {
+        ResolveJsonString(text).ShouldBeOfType<string>().ShouldBe(text);
+    }
+
+    [Theory]
+    [InlineData("2025-01-15T10:30:00Z", "2025-01-15T10:30:00.0000000+00:00")]
+    [InlineData("2025-01-15T10:30:00+05:30", "2025-01-15T10:30:00.0000000+05:30")]
+    [InlineData("2025-01-15T10:30:00-08:00", "2025-01-15T10:30:00.0000000-08:00")]
+    [InlineData("2025-01-15T10:30:00.123Z", "2025-01-15T10:30:00.1230000+00:00")]
+    [InlineData("2025-01-15T10:30:00.1234567+05:30", "2025-01-15T10:30:00.1234567+05:30")]
+    [InlineData("""2025-01-15T10:30:00\u002B05:30""", "2025-01-15T10:30:00.0000000+05:30")]
+    public void GivenIso8601TimestampWithOffset_WhenResolved_ThenReturnsDateTimeOffset(
+        string jsonText,
+        string expectedRoundTrip
+    )
+    {
+        // Compared as text because DateTimeOffset equality ignores the offset
+        ResolveJsonString(jsonText)
+            .ShouldBeOfType<DateTimeOffset>()
+            .ToString("O")
+            .ShouldBe(expectedRoundTrip);
+    }
+
+    [Theory]
+    [InlineData("2025-01-15", "2025-01-15T00:00:00.0000000+00:00")]
+    [InlineData("2025-01-15T10:30:00", "2025-01-15T10:30:00.0000000+00:00")]
+    public void GivenIso8601DateWithoutOffset_WhenResolved_ThenReturnsDateTimeOffsetInUtc(
+        string text,
+        string expectedRoundTrip
+    )
+    {
+        ResolveJsonString(text)
+            .ShouldBeOfType<DateTimeOffset>()
+            .ToString("O")
+            .ShouldBe(expectedRoundTrip);
+    }
+
+    [Theory]
+    [InlineData("7d444840-9dc0-11d1-b245-5ffdce74fad2")]
+    [InlineData("7D444840-9DC0-11D1-B245-5FFDCE74FAD2")]
+    [InlineData("""7d444840\u002D9dc0-11d1-b245-5ffdce74fad2""")]
+    public void GivenHyphenatedGuid_WhenResolved_ThenReturnsGuid(string jsonText)
+    {
+        ResolveJsonString(jsonText)
+            .ShouldBeOfType<Guid>()
+            .ShouldBe(new Guid("7d444840-9dc0-11d1-b245-5ffdce74fad2"));
+    }
+
     [Fact]
     public void GivenStructuredBatchPayloadWithTrailingCommas_WhenNestedObjectResolved_ThenReturnsCompactText()
     {
