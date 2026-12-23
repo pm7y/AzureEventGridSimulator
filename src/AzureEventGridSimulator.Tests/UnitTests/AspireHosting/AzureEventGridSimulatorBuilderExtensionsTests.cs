@@ -244,6 +244,53 @@ public class AzureEventGridSimulatorBuilderExtensionsTests
     }
 
     [Fact]
+    public async Task GivenWebhookHeaders_WhenConfigurationWritten_ThenTheyAreTheSubscribersProperties()
+    {
+        var builder = CreateBuilder();
+        var api = builder.AddExecutable("api", "api", ".").WithHttpEndpoint(name: "http");
+        var token = builder.AddParameter("token", secret: true);
+        var simulator = builder.AddAzureEventGridSimulator("eventgrid");
+
+        simulator
+            .AddTopic("orders", 60101)
+            .WithWebhookSubscriber(
+                "hook",
+                api,
+                headers =>
+                    headers
+                        .Add("X-Source", "simulator")
+                        .Add("X-Api-Key", token)
+                        .Add("Authorization", $"Bearer {token}")
+                        .AddFromEvent("X-Customer", "data.customerId"),
+                path: "/api/events"
+            );
+
+        var environment = await GetEnvironment(simulator.Resource);
+
+        const string prefix = "AEGS_topics__0__subscribers__http__0__";
+        Expression(environment[$"{prefix}endpoint"]).ShouldBe("{api.bindings.http.url}/api/events");
+        environment[$"{prefix}properties__X-Source__type"].ShouldBe("static");
+        environment[$"{prefix}properties__X-Source__value"].ShouldBe("simulator");
+        environment[$"{prefix}properties__X-Api-Key__type"].ShouldBe("static");
+        environment[$"{prefix}properties__X-Api-Key__value"].ShouldBe(token.Resource);
+        environment[$"{prefix}properties__Authorization__type"].ShouldBe("static");
+        Expression(environment[$"{prefix}properties__Authorization__value"])
+            .ShouldBe("Bearer {token.value}");
+        environment[$"{prefix}properties__X-Customer__type"].ShouldBe("dynamic");
+        environment[$"{prefix}properties__X-Customer__value"].ShouldBe("data.customerId");
+    }
+
+    [Fact]
+    public void GivenAWebhookHeader_WhenAddedAgainInAnotherCase_ThenThrows()
+    {
+        var headers = new WebhookHeadersBuilder().Add("X-Api-Key", "one");
+
+        Should
+            .Throw<ArgumentException>(() => headers.AddFromEvent("x-api-key", "id"))
+            .Message.ShouldContain("x-api-key");
+    }
+
+    [Fact]
     public async Task GivenEachBrokerSubscriber_WhenConfigurationWritten_ThenUsesTheSimulatorsSettingNames()
     {
         var builder = CreateBuilder();

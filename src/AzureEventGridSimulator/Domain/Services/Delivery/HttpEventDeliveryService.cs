@@ -74,6 +74,13 @@ public class HttpEventDeliveryService(
                 request.Headers.Add(header.Key, header.Value);
             }
 
+            request.AddCustomHeaders(
+                httpSubscriber,
+                delivery.Event,
+                checkWellKnownHeaders: true,
+                logger
+            );
+
             logger.LogDebug(
                 "Attempting delivery of event {EventId} to {Endpoint} (attempt {Attempt})",
                 delivery.Event.Id,

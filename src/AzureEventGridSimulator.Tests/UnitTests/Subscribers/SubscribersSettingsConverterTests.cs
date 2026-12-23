@@ -443,6 +443,7 @@ public class SubscribersSettingsConverterTests
                     "http": [{
                         "name": "HttpSubscriber",
                         "endpoint": "https://example.com/webhook",
+                        "properties": { "Source": { "type": "static", "value": "simulator" } },
                         "disabled": true,
                         "deliverySchema": "CloudEventV1_0",
                         "filter": { "includedEventTypes": ["Order.Created"] },
@@ -539,7 +540,10 @@ public class SubscribersSettingsConverterTests
         SerializedPropertyNames(
                 new HttpSubscriberSettings { Name = "Http", Endpoint = "https://example.com" }
             )
-            .ShouldBe([.. shared, "endpoint", "disableValidation"], ignoreOrder: true);
+            .ShouldBe(
+                [.. shared, "endpoint", "disableValidation", "properties"],
+                ignoreOrder: true
+            );
         SerializedPropertyNames(
                 new ServiceBusSubscriberSettings
                 {

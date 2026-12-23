@@ -439,11 +439,11 @@ public class Program
         builder.Configuration.AddConfiguration(configuration);
         builder.WebHost.UseKestrel(options =>
         {
-            // Mask topic keys, connection strings and passwords (the configuration includes the
-            // AEGS_ and ASPNETCORE_ environment variables)
+            // Mask topic keys, connection strings, passwords and delivery property values (the
+            // configuration includes the AEGS_ and ASPNETCORE_ environment variables)
             var debugView = ((IConfigurationRoot)configuration)
                 .GetDebugView(context =>
-                    SecretRedactor.IsSecretKey(context.Key) ? "***" : context.Value ?? string.Empty
+                    SecretRedactor.IsSecretKey(context.Path) ? "***" : context.Value ?? string.Empty
                 )
                 .Normalize();
             // ReSharper disable once TemplateIsNotCompileTimeConstantProblem

@@ -149,21 +149,61 @@ public static class AzureEventGridSimulatorBuilderExtensions
         string path = "/",
         string? endpointName = null,
         bool disableValidation = true
+    ) =>
+        builder.WithWebhookSubscriber(
+            name,
+            target,
+            _ => { },
+            path,
+            endpointName,
+            disableValidation
+        );
+
+    /// <summary>
+    ///     Delivers the topic's events to a webhook on another resource in the AppHost, with custom
+    ///     headers on each request.
+    /// </summary>
+    /// <param name="builder">The topic.</param>
+    /// <param name="name">The subscriber's name.</param>
+    /// <param name="target">The resource receiving the events.</param>
+    /// <param name="configureHeaders">Adds the headers.</param>
+    /// <param name="path">The webhook's path on that resource.</param>
+    /// <param name="endpointName">The target's endpoint. Defaults to https, falling back to http.</param>
+    /// <param name="disableValidation">
+    ///     Whether to skip Event Grid's subscription validation handshake. On by default, because
+    ///     the simulator starts validating before the target is ready to answer.
+    /// </param>
+    /// <returns>The topic's builder.</returns>
+    public static IResourceBuilder<AzureEventGridSimulatorTopicResource> WithWebhookSubscriber(
+        this IResourceBuilder<AzureEventGridSimulatorTopicResource> builder,
+        string name,
+        IResourceBuilder<IResourceWithEndpoints> target,
+        Action<WebhookHeadersBuilder> configureHeaders,
+        string path = "/",
+        string? endpointName = null,
+        bool disableValidation = true
     )
     {
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(target);
+        ArgumentNullException.ThrowIfNull(configureHeaders);
         ArgumentNullException.ThrowIfNull(path);
 
         var endpoint = target.GetEndpoint(endpointName ?? GetDefaultEndpointName(target.Resource));
         var relativePath = path.StartsWith('/') ? path : $"/{path}";
 
+        var headers = new WebhookHeadersBuilder();
+        configureHeaders(headers);
+
         return builder.WithSubscriber(
             "http",
             name,
-            ("endpoint", ReferenceExpression.Create($"{endpoint}{relativePath}")),
-            ("disableValidation", disableValidation ? "true" : "false")
+            [
+                ("endpoint", ReferenceExpression.Create($"{endpoint}{relativePath}")),
+                ("disableValidation", disableValidation ? "true" : "false"),
+                .. headers.Settings.Select(s => (s.Key, s.Value)),
+            ]
         );
     }
 

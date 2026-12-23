@@ -201,11 +201,17 @@ Needs an `endpoint`. Set `disableValidation` to `true` to skip the subscription 
       "name": "order-processor",
       "endpoint": "https://myapp.local/api/events",
       "disableValidation": true,
+      "properties": {
+        "X-Api-Key": { "type": "static", "value": "MyWebhookKey" },
+        "X-Customer-Id": { "type": "dynamic", "value": "data.customerId" }
+      },
       "filter": { "includedEventTypes": ["Order.Created", "Order.Updated"] }
     }
   ]
 }
 ```
+
+`properties` become headers on each request, up to 10 of them.
 
 ### Service Bus
 
@@ -228,7 +234,7 @@ Needs a `connectionString` (or `namespace`, `sharedAccessKeyName` and `sharedAcc
 }
 ```
 
-`properties` (Service Bus and Event Hub) become application properties on each message. A `static` value is used as-is. A `dynamic` value is a path into the event: `Id`, `Subject`, `EventType`, `EventTime`, `DataVersion`, `Source`, `Topic`, or `data.propertyName` / `data.nested.property`.
+`properties` become application properties on each Service Bus or Event Hub message, and headers on each HTTP webhook request. A `static` value is used as-is. A `dynamic` value is a path into the event: `Id`, `Subject`, `EventType`, `EventTime`, `DataVersion`, `Source`, `Topic`, or `data.propertyName` / `data.nested.property`.
 
 ### Storage Queue
 
