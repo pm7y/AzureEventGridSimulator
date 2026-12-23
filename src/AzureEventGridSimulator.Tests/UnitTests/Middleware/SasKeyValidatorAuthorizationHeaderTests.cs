@@ -13,7 +13,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenValidAuthorizationHeader_WhenValidated_ThenReturnsTrue()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -31,7 +31,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenExpiredAuthorizationHeader_WhenValidated_ThenReturnsFalse()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(-5)
@@ -49,7 +49,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenAuthorizationHeaderWithWrongSignature_WhenValidated_ThenReturnsFalse()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             "WrongKey123456789012345=",
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -68,7 +68,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     public void GivenTokenWhoseResourceContainsTheSchemeName_WhenValidated_ThenReturnsTrue()
     {
         // Only the leading scheme is removed; the same text inside the token must survive
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             $"http://localhost/{Constants.SasAuthorizationType}",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -86,7 +86,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenInvalidAuthorizationHeader_WhenValidated_ThenLogsError()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             "WrongKey123456789012345=",
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
@@ -139,7 +139,7 @@ public class SasKeyValidatorAuthorizationHeaderTests : SasKeyValidatorTestBase
     [Fact]
     public void GivenAuthorizationHeaderWithDifferentCase_WhenValidated_ThenHeaderIsFoundCaseInsensitive()
     {
-        var token = GenerateValidSasToken(
+        var token = GenerateEpochSasToken(
             ValidTopicKey,
             "http://localhost",
             DateTimeOffset.UtcNow.AddMinutes(5)
