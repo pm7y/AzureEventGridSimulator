@@ -1,5 +1,18 @@
 # Changelog
 
+## [6.2.0](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.3...6.2.0) (2026-12-23)
+
+
+### Features
+
+* support custom headers on webhook deliveries ([#393](https://github.com/pm7y/AzureEventGridSimulator/issues/393)) ([0bd66f3](https://github.com/pm7y/AzureEventGridSimulator/commit/0bd66f3c531ca51696310505f14ecf1406f9900f))
+
+
+### Bug Fixes
+
+* **dashboard:** open events whatever their ID contains ([#392](https://github.com/pm7y/AzureEventGridSimulator/issues/392)) ([e44063d](https://github.com/pm7y/AzureEventGridSimulator/commit/e44063df5b992dd2ba658be0ca325c8130508c4c))
+* **dashboard:** update DOMPurify to 3.5.1 ([#389](https://github.com/pm7y/AzureEventGridSimulator/issues/389)) ([4979b54](https://github.com/pm7y/AzureEventGridSimulator/commit/4979b54da595eec06e11115c89a6d2445ecf5e68))
+
 ## [6.1.3](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.2...6.1.3) (2026-12-23)
 
 
