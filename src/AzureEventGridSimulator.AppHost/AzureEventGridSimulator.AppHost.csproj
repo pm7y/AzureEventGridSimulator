@@ -1,5 +1,5 @@
 <!-- Keep the Sdk version in lockstep with the AppHost integrations in Directory.Packages.props -->
-<Project Sdk="Aspire.AppHost.Sdk/17.0.0">
+<Project Sdk="Aspire.AppHost.Sdk/17.0.2">
     <PropertyGroup>
         <!-- TargetFramework, ImplicitUsings and Nullable are inherited from Directory.Build.props -->
         <OutputType>Exe</OutputType>
