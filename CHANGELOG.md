@@ -1,5 +1,21 @@
 # Changelog
 
+## [6.1.2](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.1...6.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **auth:** accept SAS tokens with a date expiry ([b2fb633](https://github.com/pm7y/AzureEventGridSimulator/commit/b2fb633437a215b6085956cbc645dc28b703f5b4))
+* **delivery:** only convert ISO 8601 dates in delivery properties ([b2fb633](https://github.com/pm7y/AzureEventGridSimulator/commit/b2fb633437a215b6085956cbc645dc28b703f5b4))
+* **delivery:** stop a hung webhook holding up other subscribers ([b2fb633](https://github.com/pm7y/AzureEventGridSimulator/commit/b2fb633437a215b6085956cbc645dc28b703f5b4))
+* **delivery:** stop promptly when a broker doesn't answer ([#385](https://github.com/pm7y/AzureEventGridSimulator/issues/385)) ([a8bc52c](https://github.com/pm7y/AzureEventGridSimulator/commit/a8bc52cd199c9800b512606143314317a226fc65))
+* **validation:** retry the subscription handshake like Azure does ([b2fb633](https://github.com/pm7y/AzureEventGridSimulator/commit/b2fb633437a215b6085956cbc645dc28b703f5b4))
+
+
+### Dependencies
+
+* **nuget:** Bump the minor-and-patch group with 3 updates ([#381](https://github.com/pm7y/AzureEventGridSimulator/issues/381)) ([11e4a4b](https://github.com/pm7y/AzureEventGridSimulator/commit/11e4a4b232b1578b1959fea53d03fbccbb7b7bd8))
+
 ## [6.1.1](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.0...6.1.1) (2026-12-15)
 
 
