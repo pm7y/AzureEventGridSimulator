@@ -232,3 +232,62 @@ jobs:
             ${{ env.RESULTS_DIR }}/*.xml
             ${{ env.SIMULATOR_DIR }}/simulator.log
           retention-days: 7
+
+  # Runs the Aspire hosting package in real AppHosts, with the simulator image built from the same
+  # commit. The unit tests only build the app model, on one .NET version, so they missed 6.1.1 and
+  # 6.1.2 crashing at startup on .NET 9.
+  aspire-smoke:
+    name: "AEGS: Aspire Package Smoke (ubuntu-latest)"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      HOSTING_PROJECT: ./src/AzureEventGridSimulator.Aspire.Hosting/AzureEventGridSimulator.Aspire.Hosting.csproj
+      # The package runs the image tagged with its own version
+      PACKAGE_VERSION: 0.0.0-ci
+      PACKAGE_DIR: aspire-smoke/packages
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # No NuGet cache, for the same reason as parity-smoke
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            ${{ env.DOTNET_VERSION }}
+
+      # Aspire gives the certificate to the simulator, and its health check has to trust it.
+      # On Linux, trusting it means adding its folder to the ones OpenSSL searches.
+      - name: Trust the development certificate
+        run: |
+          export SSL_CERT_DIR="$HOME/.aspnet/dev-certs/trust:/usr/lib/ssl/certs"
+          echo "SSL_CERT_DIR=$SSL_CERT_DIR" >> "$GITHUB_ENV"
+          dotnet dev-certs https --trust
+
+      - name: Pack the hosting package
+        run: >-
+          dotnet pack "$HOSTING_PROJECT"
+          --configuration "$CONFIGURATION"
+          --output "$PACKAGE_DIR"
+          "-p:Version=$PACKAGE_VERSION"
+
+      - name: Build the simulator image
+        id: image
+        run: docker build --file docker/Dockerfile --tag "pmcilreavy/azureeventgridsimulator:$PACKAGE_VERSION" .
+
+      - name: Run on .NET 8
+        run: .github/aspire-smoke/run.sh net8.0 "$PACKAGE_VERSION" "$PACKAGE_DIR"
+
+      # Each runs even if another failed, to show which versions are affected
+      - name: Run on .NET 9
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: .github/aspire-smoke/run.sh net9.0 "$PACKAGE_VERSION" "$PACKAGE_DIR"
+
+      - name: Run on .NET 10
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        run: .github/aspire-smoke/run.sh net10.0 "$PACKAGE_VERSION" "$PACKAGE_DIR"
