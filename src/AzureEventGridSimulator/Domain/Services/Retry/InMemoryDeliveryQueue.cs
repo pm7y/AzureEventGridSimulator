@@ -1,5 +1,4 @@
 using System.Collections.Concurrent;
-using System.Runtime.CompilerServices;
 using AzureEventGridSimulator.Domain.Entities;
 
 namespace AzureEventGridSimulator.Domain.Services.Retry;
@@ -55,29 +54,19 @@ public class InMemoryDeliveryQueue(TimeProvider timeProvider, ILogger<InMemoryDe
     }
 
     /// <inheritdoc />
-    public async IAsyncEnumerable<PendingDelivery> GetDueDeliveriesAsync(
-        [EnumeratorCancellation] CancellationToken cancellationToken = default
+    public IAsyncEnumerable<PendingDelivery> GetDueDeliveriesAsync(
+        CancellationToken cancellationToken = default
     )
     {
         var now = timeProvider.GetUtcNow();
 
-        var dueDeliveries = _queue
+        // Nothing here waits, so a long backlog for a busy subscriber, which every poll reads
+        // again, can't hold up the others
+        return _queue
             .Values.Where(d => d.NextAttemptTime <= now)
             .OrderBy(d => d.NextAttemptTime)
-            .ToList();
-
-        foreach (var delivery in dueDeliveries)
-        {
-            if (cancellationToken.IsCancellationRequested)
-            {
-                yield break;
-            }
-
-            yield return delivery;
-
-            // Yield to allow other async operations
-            await Task.Yield();
-        }
+            .ToList()
+            .ToAsyncEnumerable();
     }
 
     /// <inheritdoc />

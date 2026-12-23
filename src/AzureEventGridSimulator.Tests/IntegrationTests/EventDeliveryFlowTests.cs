@@ -161,4 +161,22 @@ public class EventDeliveryFlowTests(IntegrationContextFixture factory)
             await WaitForDelivery(deliveredId);
         }
     }
+
+    [Fact]
+    public async Task GivenASubscriberIsAlreadyHanging_WhenAnEventIsPublishedLater_ThenAnotherSubscriberStillGetsIt()
+    {
+        var stalledId = Guid.NewGuid().ToString();
+        var deliveredId = Guid.NewGuid().ToString();
+
+        using (factory.OutboundHttp.HoldStallingSubscriber())
+        {
+            await PublishEvent(stalledId, "Stall.Me");
+            await WaitForRequest(CapturingHttpMessageHandler.StallingSubscriberHost, stalledId);
+
+            // StallingSubscriber's delivery is already under way, so a later poll has to pick
+            // this one up
+            await PublishEvent(deliveredId, "Deliver.Me");
+            await WaitForDelivery(deliveredId);
+        }
+    }
 }

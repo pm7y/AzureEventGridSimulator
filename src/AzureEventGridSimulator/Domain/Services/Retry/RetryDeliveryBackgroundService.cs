@@ -22,12 +22,13 @@ public class RetryDeliveryBackgroundService(
     ILogger<RetryDeliveryBackgroundService> logger
 ) : BackgroundService
 {
-    /// <summary>
-    ///     The most subscribers a pass delivers to at the same time.
-    /// </summary>
-    private const int MaxConcurrentSubscribers = 8;
-
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    ///     The subscribers being delivered to, each with the task doing it. Only the poll loop uses
+    ///     this, so it needs no lock.
+    /// </summary>
+    private readonly Dictionary<(string Topic, string Subscriber), Task> _workers = [];
 
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -38,7 +39,7 @@ public class RetryDeliveryBackgroundService(
         {
             try
             {
-                await ProcessDueDeliveriesAsync(stoppingToken);
+                await StartDueDeliveriesAsync(stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -52,8 +53,6 @@ public class RetryDeliveryBackgroundService(
 
             try
             {
-                // A delay after each pass, not a fixed period, so a slow pass isn't followed
-                // straight away by another
                 await Task.Delay(PollInterval, timeProvider, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -63,77 +62,113 @@ public class RetryDeliveryBackgroundService(
             }
         }
 
+        // The delivery services are disposed once the host has stopped, so don't leave one in use
+        await WaitForWorkersAsync();
+
         logger.LogInformation("Retry delivery background service stopped");
     }
 
     /// <summary>
-    ///     Processes all deliveries that are due. Each subscriber's deliveries are processed one at
-    ///     a time, in the order they fell due, while different subscribers are processed
-    ///     concurrently, so a slow or unreachable subscriber doesn't hold up the others. The pass
-    ///     ends when every subscriber's deliveries have been processed. If it's cancelled (at
-    ///     shutdown), the deliveries in flight finish, the rest are dropped without being sent
-    ///     (they are off the queue, which shutdown discards anyway), and the pass throws an
-    ///     <see cref="OperationCanceledException" />.
+    ///     Starts processing the deliveries that are due, without waiting for them to finish. Each
+    ///     subscriber with something due gets its own worker, so a slow or unreachable subscriber
+    ///     never holds up another. A subscriber that still has a worker from an earlier poll is
+    ///     skipped: its deliveries stay in the queue until a poll finds that worker finished.
     /// </summary>
-    internal async Task ProcessDueDeliveriesAsync(CancellationToken cancellationToken)
+    internal async Task StartDueDeliveriesAsync(CancellationToken cancellationToken)
     {
+        // Settle which subscribers are busy before reading the queue. If a worker finishing
+        // part-way through the read counted as free, the subscriber's earlier deliveries would
+        // already have been skipped and its later ones would go out ahead of them
+        foreach (var (subscriber, worker) in _workers)
+        {
+            if (worker.IsCompleted)
+            {
+                _workers.Remove(subscriber);
+            }
+        }
+
         var dueDeliveries = new List<PendingDelivery>();
         await foreach (var delivery in queue.GetDueDeliveriesAsync(cancellationToken))
         {
-            // Remove from queue before processing (we'll re-add if retry needed)
-            queue.Remove(delivery.Id);
-            dueDeliveries.Add(delivery);
+            if (!_workers.ContainsKey(GetWorkerKey(delivery)))
+            {
+                dueDeliveries.Add(delivery);
+            }
         }
 
         // GroupBy keeps the due order within each group
-        var subscriberGroups = dueDeliveries.GroupBy(d => (d.Topic.Name, d.Subscriber.Name));
+        foreach (var group in dueDeliveries.GroupBy(GetWorkerKey))
+        {
+            // A copy, because a group keeps every other group from the same poll in memory
+            var subscriberDeliveries = group.ToList();
 
-        await Parallel.ForEachAsync(
-            subscriberGroups,
-            new ParallelOptions
+            // Take them all off the queue before the worker starts, because it puts a delivery
+            // back when it needs a retry
+            foreach (var delivery in subscriberDeliveries)
             {
-                MaxDegreeOfParallelism = MaxConcurrentSubscribers,
-                CancellationToken = cancellationToken,
-            },
-            async (subscriberDeliveries, ct) =>
-            {
-                foreach (var delivery in subscriberDeliveries)
-                {
-                    // Once the pass is cancelled, don't start another delivery: it would go out
-                    // with a cancelled token and be recorded as a failed attempt, or even
-                    // dead-lettered, without ever being sent
-                    if (ct.IsCancellationRequested)
-                    {
-                        return;
-                    }
-
-                    await ProcessDeliveryIsolatedAsync(delivery, ct);
-                }
+                queue.Remove(delivery.Id);
             }
-        );
+
+            // Task.Run, so a delivery that blocks before its first await can't hold up the poll
+            _workers[group.Key] = Task.Run(
+                () => ProcessInTurnAsync(subscriberDeliveries, cancellationToken),
+                CancellationToken.None
+            );
+        }
     }
 
     /// <summary>
-    ///     Processes a delivery, logging an unexpected error instead of letting it end the pass,
-    ///     which would cancel the deliveries in flight to other subscribers.
+    ///     Waits for every delivery that has been started to finish. Not safe to call during
+    ///     <see cref="StartDueDeliveriesAsync" />.
     /// </summary>
-    private async Task ProcessDeliveryIsolatedAsync(
-        PendingDelivery delivery,
+    internal Task WaitForWorkersAsync()
+    {
+        return Task.WhenAll(_workers.Values);
+    }
+
+    private static (string Topic, string Subscriber) GetWorkerKey(PendingDelivery delivery)
+    {
+        return (delivery.Topic.Name, delivery.Subscriber.Name);
+    }
+
+    /// <summary>
+    ///     Processes one subscriber's deliveries one at a time, in the order given. An unexpected
+    ///     error is logged and doesn't stop the rest. If it's cancelled (at shutdown), the delivery
+    ///     in flight finishes or is cut short, and the rest are dropped without being sent (they are
+    ///     off the queue, which shutdown discards anyway).
+    /// </summary>
+    private async Task ProcessInTurnAsync(
+        List<PendingDelivery> deliveries,
         CancellationToken cancellationToken
     )
     {
-        try
+        foreach (var delivery in deliveries)
         {
-            await ProcessDeliveryAsync(delivery, cancellationToken);
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            logger.LogError(
-                ex,
-                "Error processing event {EventId} for subscriber '{SubscriberName}'",
-                delivery.Event.Id,
-                delivery.Subscriber.Name
-            );
+            // Once cancelled, don't start another delivery: it would go out with a cancelled token
+            // and be recorded as a failed attempt, or even dead-lettered, without ever being sent
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            try
+            {
+                await ProcessDeliveryAsync(delivery, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Normal shutdown
+                return;
+            }
+            catch (Exception ex)
+            {
+                logger.LogError(
+                    ex,
+                    "Error processing event {EventId} for subscriber '{SubscriberName}'",
+                    delivery.Event.Id,
+                    delivery.Subscriber.Name
+                );
+            }
         }
     }
 
