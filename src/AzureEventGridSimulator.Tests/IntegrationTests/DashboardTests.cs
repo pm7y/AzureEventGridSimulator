@@ -322,9 +322,11 @@ public class DashboardTests(IntegrationContextFixture factory)
 
     // Event ids can be any non-empty string. app.js requests details with
     // encodeURIComponent(id), which Uri.EscapeDataString matches, and Kestrel decodes the
-    // segment back into the route value. The exception is %2F, which Kestrel leaves encoded,
-    // so ids containing '/' still can't be looked up.
+    // segment back into the route value. The exception is %2F, which Kestrel leaves encoded.
     [Theory]
+    [InlineData("/42")]
+    [InlineData("/a/b?c=d%20e")]
+    [InlineData("%2F42")]
     [InlineData("?x=1")]
     [InlineData("%41")]
     [InlineData("#fragment")]

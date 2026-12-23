@@ -342,6 +342,12 @@
         elements.eventsList.innerHTML = DOMPurify.sanitize(filteredEvents
             .map(event => renderEventItem(event))
             .join(''));
+
+        // An event's id can be any text, and DOMPurify drops attributes containing the likes of
+        // "</script>" or "-->", so the ids are set after sanitizing
+        elements.eventsList.querySelectorAll('.event-item').forEach((item, index) => {
+            item.dataset.eventId = filteredEvents[index].id;
+        });
     }
 
     function renderRejectionsList() {
@@ -365,7 +371,7 @@
         const deliveryBadges = renderDeliveryBadges(event.deliveries || []);
 
         return `
-            <div class="event-item ${isSelected ? 'selected' : ''}" data-event-id="${escapeHtml(event.id)}">
+            <div class="event-item ${isSelected ? 'selected' : ''}">
                 <div class="event-item-header">
                     <span class="event-type">${escapeHtml(event.eventType)}</span>
                     <span class="event-time">${formatTime(event.receivedAt)}</span>
