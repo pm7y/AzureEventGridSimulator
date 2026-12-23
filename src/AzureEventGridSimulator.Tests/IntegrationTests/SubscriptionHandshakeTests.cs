@@ -1,6 +1,7 @@
 using System.Net;
 using AzureEventGridSimulator.Domain;
 using AzureEventGridSimulator.Domain.Commands;
+using AzureEventGridSimulator.Domain.Services;
 using AzureEventGridSimulator.Infrastructure;
 using AzureEventGridSimulator.Infrastructure.Mediator;
 using AzureEventGridSimulator.Infrastructure.Settings;
@@ -45,6 +46,18 @@ public class SubscriptionHandshakeTests(IntegrationContextFixture factory)
         await mediator.Send(new ValidateAllSubscriptionsCommand());
     }
 
+    private static async Task WaitForStatus(
+        HttpSubscriberSettings subscriber,
+        SubscriptionValidationStatus status
+    )
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (subscriber.ValidationStatus != status)
+        {
+            await Task.Delay(TimeSpan.FromMilliseconds(20), timeout.Token);
+        }
+    }
+
     [Fact]
     public async Task GivenSubscriberEchoesValidationCode_WhenValidationRuns_ThenSubscriberIsValidated()
     {
@@ -54,11 +67,6 @@ public class SubscriptionHandshakeTests(IntegrationContextFixture factory)
 
         GetSubscriber("EchoHandshaker")
             .ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
-
-        // The same sweep sends ManualHandshaker's validation event too, but that
-        // subscriber answers with an empty body, so its handshake fails
-        GetSubscriber("ManualHandshaker")
-            .ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationFailed);
 
         // Other tests in the collection publish events that are delivered to the
         // same host, so pick out the validation event by its payload
@@ -93,14 +101,34 @@ public class SubscriptionHandshakeTests(IntegrationContextFixture factory)
     {
         // The manual flow: the subscriber didn't echo synchronously, so it calls
         // the /validate?id=<code> URL from the validation event instead.
+        // This is the only test that validates ManualHandshaker, so until it does, the
+        // subscriber is waiting whatever order the tests run in. The sweep at startup may
+        // still be going, hence the wait.
         var subscriber = GetSubscriber("ManualHandshaker");
         var client = CreateTopicClient();
+        await TriggerValidationSweep();
+        await WaitForStatus(subscriber, SubscriptionValidationStatus.AwaitingManualAction);
 
         var response = await client.GetAsync($"/validate?id={subscriber.ValidationCode}");
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         (await response.Content.ReadAsStringAsync()).ShouldContain("successfully validated");
         subscriber.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+
+        // Nothing undoes a manual validation, not even another sweep
+        await TriggerValidationSweep();
+        subscriber.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+    }
+
+    [Fact]
+    public void GivenTheHost_WhenBuilt_ThenItOwnsTheValidationRetryServiceTheHandlerUses()
+    {
+        // If the host had its own instance, stopping it wouldn't stop the handler's retries
+        factory
+            .Services.GetServices<IHostedService>()
+            .ShouldContain(
+                factory.Services.GetRequiredService<SubscriptionValidationRetryService>()
+            );
     }
 
     [Fact]
