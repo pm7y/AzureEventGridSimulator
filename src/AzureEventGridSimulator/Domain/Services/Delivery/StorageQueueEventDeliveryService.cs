@@ -58,7 +58,7 @@ public class StorageQueueEventDeliveryService(
             var json = formatter.Serialize(delivery.Event);
 
             // Get or create the queue client (creates queue if it doesn't exist)
-            var client = await GetOrCreateClientAsync(subscription);
+            var client = await GetOrCreateClientAsync(subscription, cancellationToken);
 
             // Base64 encode the JSON (matches Azure Event Grid behavior)
             var messageText = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
@@ -116,7 +116,8 @@ public class StorageQueueEventDeliveryService(
     }
 
     private async Task<QueueClient> GetOrCreateClientAsync(
-        StorageQueueSubscriberSettings subscription
+        StorageQueueSubscriberSettings subscription,
+        CancellationToken cancellationToken
     )
     {
         var key = $"{subscription.EffectiveConnectionString}:{subscription.QueueName}";
@@ -127,9 +128,11 @@ public class StorageQueueEventDeliveryService(
 
         try
         {
-            return await lazyClient.Value;
+            // Deliveries share the creation, so cancelling one only stops it waiting. Without this,
+            // the client's retries hold up shutdown when Azurite isn't running
+            return await lazyClient.Value.WaitAsync(cancellationToken);
         }
-        catch
+        catch when (!cancellationToken.IsCancellationRequested)
         {
             // Don't cache a failed creation (e.g. Azurite not yet running) - evict so the
             // next delivery attempt retries. Remove only our own entry to avoid evicting a

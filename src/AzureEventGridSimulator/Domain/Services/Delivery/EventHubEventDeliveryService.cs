@@ -110,7 +110,11 @@ public class EventHubEventDeliveryService(
             // Send the event with partition key based on event ID
             var sendOptions = new SendEventOptions { PartitionKey = delivery.Event.Id };
 
-            await producer.SendAsync([eventData], sendOptions, cancellationToken);
+            // The client doesn't stop promptly if it's cancelled while it's still connecting, so
+            // WaitAsync keeps a broker that doesn't answer from holding up shutdown
+            await producer
+                .SendAsync([eventData], sendOptions, cancellationToken)
+                .WaitAsync(cancellationToken);
 
             logger.LogDebug(
                 "Event {EventId} sent to Event Hub '{EventHubName}' via subscription '{SubscriberName}'",

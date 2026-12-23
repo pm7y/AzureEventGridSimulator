@@ -105,8 +105,9 @@ public class ServiceBusEventDeliveryService(
                 message.ApplicationProperties[Constants.AegMetadataVersionHeader] = "1";
             }
 
-            // Send the message
-            await sender.SendMessageAsync(message, cancellationToken);
+            // Send the message. The client doesn't stop promptly if it's cancelled while it's still
+            // connecting, so WaitAsync keeps a broker that doesn't answer from holding up shutdown
+            await sender.SendMessageAsync(message, cancellationToken).WaitAsync(cancellationToken);
 
             logger.LogDebug(
                 "Event {EventId} sent to Service Bus {DestinationType} '{DestinationName}' via subscription '{SubscriberName}'",
