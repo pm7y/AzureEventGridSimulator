@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Domain.Services;
+using AzureEventGridSimulator.Domain.Services.Delivery;
 using AzureEventGridSimulator.Infrastructure;
 using AzureEventGridSimulator.Infrastructure.JsonConverters;
 using AzureEventGridSimulator.Infrastructure.Mediator;
@@ -187,6 +188,12 @@ public class ValidateAllSubscriptionsCommandHandler(
             request.Headers.Add(Constants.AegMetadataVersionHeader, evt.MetadataVersion);
             // Azure doesn't document a different count for repeated attempts
             request.Headers.Add(Constants.AegDeliveryCountHeader, "0");
+            request.AddCustomHeaders(
+                subscription,
+                SimulatorEvent.FromEventGridEvent(evt),
+                checkWellKnownHeaders: false,
+                logger
+            );
 
             using var response = await httpClient.SendAsync(request, cancellationToken);
 

@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 namespace AzureEventGridSimulator.Infrastructure.Settings.Subscribers;
 
 /// <summary>
-///     Settings for a delivery property that can be added to Service Bus and Event Hub messages as
-///     application properties.
+///     Settings for a delivery property. It becomes an application property on a Service Bus or Event
+///     Hub message, or a header on a webhook request.
 /// </summary>
 public class DeliveryPropertySettings
 {

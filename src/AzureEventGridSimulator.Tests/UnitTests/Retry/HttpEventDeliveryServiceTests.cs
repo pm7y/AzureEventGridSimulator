@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Text.Json;
 using AzureEventGridSimulator.Domain;
 using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Domain.Services;
@@ -290,6 +291,152 @@ public class HttpEventDeliveryServiceTests : IDisposable
             mediaType.ShouldBe("application/json");
             hasDataVersionHeader.ShouldBeTrue();
         }
+    }
+
+    [Fact]
+    public async Task GivenCustomHeaders_WhenDelivering_ThenTheyAreAddedToTheRequest()
+    {
+        var headers = await DeliverWithHeaders(
+            """{ "customerId": "C-42", "at": "2025-01-15T10:30:00Z", "ref": "7D444840-9DC0-11D1-B245-5FFDCE74FAD2", "total": 1.50, "paid": true }""",
+            ("Authorization", "static", "BEARER SlAV32hkKG=="),
+            ("X-Customer", "dynamic", "data.customerId"),
+            ("X-At", "dynamic", "data.at"),
+            ("X-Ref", "dynamic", "data.ref"),
+            ("X-Total", "dynamic", "data.total"),
+            ("X-Paid", "dynamic", "data.paid"),
+            ("X-Subject", "dynamic", "subject")
+        );
+
+        headers["Authorization"].ShouldBe("BEARER SlAV32hkKG==");
+        headers["X-Customer"].ShouldBe("C-42");
+        // The text that was sent, not a date, GUID, number or boolean that .NET has reformatted
+        headers["X-At"].ShouldBe("2025-01-15T10:30:00Z");
+        headers["X-Ref"].ShouldBe("7D444840-9DC0-11D1-B245-5FFDCE74FAD2");
+        headers["X-Total"].ShouldBe("1.50");
+        headers["X-Paid"].ShouldBe("true");
+        headers["X-Subject"].ShouldBe("/orders/1");
+        headers[Constants.AegEventTypeHeader].ShouldBe(Constants.NotificationEventType);
+        VerifyWarnings(0);
+    }
+
+    // Azure allows only strings, numbers and booleans
+    [Theory]
+    [InlineData("data.missing")]
+    [InlineData("data.nothing")]
+    [InlineData("data.object")]
+    [InlineData("data.array")]
+    [InlineData("data")]
+    [InlineData("unknown")]
+    public async Task GivenPropertyWithNoUsableValue_WhenDelivering_ThenItsHeaderIsLeftOut(
+        string path
+    )
+    {
+        var headers = await DeliverWithHeaders(
+            """{ "nothing": null, "object": { "a": 1 }, "array": [1] }""",
+            ("X-Custom", "dynamic", path),
+            ("X-Other", "static", "other")
+        );
+
+        headers.ShouldNotContainKey("X-Custom");
+        headers["X-Other"].ShouldBe("other");
+        VerifyWarnings(0);
+    }
+
+    // HttpClient would fail the request for the first, so the event could never be delivered. The
+    // second would add a header of its own.
+    [Theory]
+    [InlineData("X-Custom", "Jos\u00e9")]
+    [InlineData("X-Custom", "a\r\nX-Injected: 1")]
+    [InlineData("Authorization", "secret==")]
+    [InlineData("Date", "yesterday")]
+    public async Task GivenEventWithUnsendableValue_WhenDelivering_ThenOnlyThatHeaderIsLeftOut(
+        string headerName,
+        string value
+    )
+    {
+        var headers = await DeliverWithHeaders(
+            JsonSerializer.Serialize(new { value }),
+            (headerName, "dynamic", "data.value"),
+            ("X-Other", "static", "other")
+        );
+
+        headers.ShouldNotContainKey(headerName);
+        headers.ShouldNotContainKey("X-Injected");
+        headers["X-Other"].ShouldBe("other");
+        VerifyWarnings(1);
+    }
+
+    [Theory]
+    [InlineData(4096, true)]
+    [InlineData(4097, false)]
+    public async Task GivenEventWithLongValue_WhenDelivering_ThenItsHeaderIsSentUpToAzuresLimit(
+        int length,
+        bool isSent
+    )
+    {
+        var headers = await DeliverWithHeaders(
+            JsonSerializer.Serialize(new { value = new string('x', length) }),
+            ("X-Custom", "dynamic", "data.value")
+        );
+
+        headers.ContainsKey("X-Custom").ShouldBe(isSent);
+        VerifyWarnings(isSent ? 0 : 1);
+    }
+
+    /// <summary>
+    ///     Delivers an event to a subscriber with these properties, and returns the headers it got.
+    /// </summary>
+    private async Task<Dictionary<string, string>> DeliverWithHeaders(
+        string dataJson,
+        params (string Name, string Type, string Value)[] properties
+    )
+    {
+        var headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var httpClientFactory = CreateMockHttpClientFactory(captureHeaders: sent =>
+        {
+            foreach (var (name, values) in sent)
+            {
+                headers[name] = string.Join(' ', values);
+            }
+        });
+        var service = new HttpEventDeliveryService(httpClientFactory, _formatterFactory, _logger);
+        var subscriber = new HttpSubscriberSettings
+        {
+            Name = "TestSubscriber",
+            Endpoint = "https://example.com/webhook",
+            Properties = properties.ToDictionary(
+                p => p.Name,
+                p => new DeliveryPropertySettings { Type = p.Type, Value = p.Value }
+            ),
+        };
+        subscriber.Validate();
+        var evt = SimulatorEvent.FromEventGridEvent(
+            new EventGridEvent
+            {
+                Id = "event-1",
+                Subject = "/orders/1",
+                EventType = "Order.Created",
+                EventTime = "2025-01-15T10:30:00Z",
+                DataVersion = "1.0",
+                Data = JsonSerializer.Deserialize<JsonElement>(dataJson),
+            }
+        );
+
+        var result = await service.DeliverAsync(
+            TestHelpers.CreatePendingDelivery(subscriber, evt),
+            CancellationToken.None
+        );
+
+        result.Success.ShouldBeTrue();
+        return headers;
+    }
+
+    private void VerifyWarnings(int count)
+    {
+        _logger
+            .ReceivedCalls()
+            .Count(call => call.GetArguments()[0] is LogLevel.Warning)
+            .ShouldBe(count);
     }
 
     private IHttpClientFactory CreateMockHttpClientFactory(

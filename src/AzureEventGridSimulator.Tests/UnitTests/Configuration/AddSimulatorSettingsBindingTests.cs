@@ -315,6 +315,36 @@ public class AddSimulatorSettingsBindingTests
     }
 
     [Fact]
+    public void GivenWebhookHeadersFromEnvironmentStyleKeys_WhenBound_ThenTheirNamesAreKept()
+    {
+        // The Aspire package writes these, as AEGS_topics__0__..__properties__X-Api-Key__type=...
+        const string subscriber = "topics:0:subscribers:http:0";
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(
+                new Dictionary<string, string?>(StringComparer.Ordinal)
+                {
+                    ["topics:0:name"] = "EnvTopic",
+                    ["topics:0:port"] = "60101",
+                    [$"{subscriber}:name"] = "EnvSubscriber",
+                    [$"{subscriber}:endpoint"] = "https://example.com/env",
+                    [$"{subscriber}:properties:X-Api-Key:type"] = "static",
+                    [$"{subscriber}:properties:X-Api-Key:value"] = "secret",
+                }
+            )
+            .Build();
+
+        var settings = LoadSettings(configuration);
+
+        var http = settings.Topics.ShouldHaveSingleItem().Subscribers.HttpSubscribers;
+        var property = http.ShouldHaveSingleItem()
+            .Properties.ShouldNotBeNullAnd()
+            .ShouldHaveSingleItem();
+        property.Key.ShouldBe("X-Api-Key");
+        property.Value.IsStatic.ShouldBeTrue();
+        property.Value.Value.ShouldBe("secret");
+    }
+
+    [Fact]
     public void AddSimulatorSettings_LegacySubscriberOverriddenByEnvironmentStyleKeys_ShouldApplyOverride()
     {
         const string json = """

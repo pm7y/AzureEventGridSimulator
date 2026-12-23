@@ -57,6 +57,21 @@ var client = new EventGridPublisherClient(
 
 Webhook subscribers skip Event Grid's validation handshake by default, because the simulator starts validating before the target is ready. Pass `disableValidation: false` to keep it.
 
+A webhook subscriber can add up to 10 custom headers to its requests, with fixed values, parameters or values read from each event:
+
+```csharp
+var token = builder.AddParameter("webhook-token", secret: true);
+
+orders.WithWebhookSubscriber(
+    "api-webhook",
+    api,
+    headers => headers
+        .Add("Authorization", $"Bearer {token}")
+        .AddFromEvent("X-Customer-Id", "data.customerId"),
+    path: "/api/events"
+);
+```
+
 ## Troubleshooting
 
 - **A container publishing to a topic doesn't trust the simulator.** Aspire puts the developer certificate in each container and points `SSL_CERT_DIR` at it. Publishing from the host needs nothing extra, but a container client that ignores that variable has to be told, such as the `curlimages/curl` image with `curl --capath "$SSL_CERT_DIR"`.

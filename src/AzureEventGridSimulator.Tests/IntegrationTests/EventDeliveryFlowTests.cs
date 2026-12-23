@@ -111,6 +111,11 @@ public class EventDeliveryFlowTests(IntegrationContextFixture factory)
         delivered.Headers[Constants.AegSubscriptionNameHeader].ShouldBe("DELIVERYCATCHER");
         delivered.Headers[Constants.AegDeliveryCountHeader].ShouldBe("1");
 
+        // The custom headers set in the subscriber's properties
+        delivered.Headers["X-Api-Key"].ShouldBe("TheApiKey=");
+        delivered.Headers["X-Event-Value"].ShouldBe("1");
+        delivered.Headers.ShouldNotContainKey("X-Missing");
+
         // The delivered payload is the event in EventGrid schema (array form)
         using var doc = JsonDocument.Parse(delivered.Body);
         doc.RootElement.GetArrayLength().ShouldBe(1);

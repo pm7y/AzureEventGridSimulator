@@ -18,6 +18,8 @@ public class SecretRedactorTests
     [InlineData("Kestrel:Certificates:Default:Password")]
     [InlineData("ConnectionStrings:Default:ConnectionString")]
     [InlineData("password")]
+    [InlineData("topics:0:subscribers:http:0:properties:Authorization:value")]
+    [InlineData("topics:0:subscribers:serviceBus:0:Properties:Label:Value")]
     public void GivenAKeyThatNamesASecret_WhenChecked_ThenItIsSecret(string key)
     {
         SecretRedactor.IsSecretKey(key).ShouldBeTrue();
@@ -32,6 +34,8 @@ public class SecretRedactorTests
     [InlineData("Kestrel:Certificates:Default:Path")]
     [InlineData("key:0:name")]
     [InlineData("Serilog:MinimumLevel:Default")]
+    [InlineData("topics:0:subscribers:http:0:properties:Authorization:type")]
+    [InlineData("properties:value")]
     [InlineData("topics:0:subscribers:http:0:filter:advancedFilters:0:key")]
     [InlineData("topics:1:subscribers:serviceBus:2:filter:AdvancedFilters:3:Key")]
     [InlineData("")]

@@ -529,6 +529,35 @@ public sealed class ValidateAllSubscriptionsCommandHandlerTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task GivenCustomHeaders_WhenHandled_ThenTheValidationEventHasThem()
+    {
+        _subscriber.Respond = EchoValidationCode;
+        var subscriber = new HttpSubscriberSettings
+        {
+            Name = "MySubscriber",
+            Endpoint = "https://subscriber.test/events",
+            CreatedAt = StartTime,
+            Properties = new Dictionary<string, DeliveryPropertySettings>
+            {
+                ["X-Api-Key"] = new() { Type = "static", Value = "secret" },
+                // Not in the header's format, which Azure only checks when it delivers events
+                ["Authorization"] = new() { Type = "static", Value = "secret==" },
+                ["X-Event-Type"] = new() { Type = "dynamic", Value = "eventType" },
+                ["X-Customer"] = new() { Type = "dynamic", Value = "data.customerId" },
+            },
+        };
+
+        await HandleAsync(CreateTopic(subscriber));
+
+        var headers = _subscriber.Requests.ShouldHaveSingleItem().Headers;
+        headers["X-Api-Key"].ShouldBe("secret");
+        headers["Authorization"].ShouldBe("secret==");
+        headers["X-Event-Type"].ShouldBe("Microsoft.EventGrid.SubscriptionValidationEvent");
+        headers.ShouldNotContainKey("X-Customer");
+        subscriber.ValidationStatus.ShouldBe(SubscriptionValidationStatus.ValidationSuccessful);
+    }
+
+    [Fact]
     public async Task GivenSubscriber_WhenHandled_ThenUsesTheSimulatorsNamedHttpClient()
     {
         // The named client carries the timeout and the optional certificate bypass

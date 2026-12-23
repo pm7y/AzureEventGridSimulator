@@ -29,26 +29,38 @@ public static class SecretRedactor
 
     /// <summary>
     ///     Whether a configuration key (e.g. <c>topics:0:key</c>) holds a secret: its last
-    ///     segment ends with key, password, connectionString or sharedAccessKey, ignoring case.
+    ///     segment ends with key, password, connectionString or sharedAccessKey, ignoring case,
+    ///     or it's the value of a delivery property, which can be an Authorization header.
     ///     Nothing under an advanced filter is a secret (its <c>key</c> is the event property
     ///     being filtered), so those stay readable.
     /// </summary>
+    /// <param name="key">
+    ///     The key's full path, not just its last segment.
+    /// </param>
     public static bool IsSecretKey(string key)
     {
+        var segments = key.Split(':');
         if (
-            key.Split(':')
-                .Any(segment =>
-                    segment.Equals("advancedFilters", StringComparison.OrdinalIgnoreCase)
-                )
+            segments.Any(segment =>
+                segment.Equals("advancedFilters", StringComparison.OrdinalIgnoreCase)
+            )
         )
         {
             return false;
         }
 
-        var lastSegment = key[(key.LastIndexOf(':') + 1)..];
+        // properties:<name>:value
+        if (
+            segments.Length >= 3
+            && segments[^3].Equals("properties", StringComparison.OrdinalIgnoreCase)
+            && segments[^1].Equals("value", StringComparison.OrdinalIgnoreCase)
+        )
+        {
+            return true;
+        }
 
         return SecretKeySuffixes.Any(suffix =>
-            lastSegment.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
+            segments[^1].EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
         );
     }
 

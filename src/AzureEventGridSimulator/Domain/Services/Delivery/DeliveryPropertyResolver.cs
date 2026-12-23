@@ -5,8 +5,8 @@ using AzureEventGridSimulator.Infrastructure.Settings.Subscribers;
 namespace AzureEventGridSimulator.Domain.Services.Delivery;
 
 /// <summary>
-///     Resolves static and dynamic delivery properties for Service Bus and Event Hub messages
-///     (application properties).
+///     Resolves static and dynamic delivery properties, for Service Bus and Event Hub messages
+///     (application properties) and webhook requests (headers).
 /// </summary>
 public class DeliveryPropertyResolver
 {
@@ -72,17 +72,50 @@ public class DeliveryPropertyResolver
 
         if (setting.IsDynamic)
         {
-            return GetValueFromEvent(evt, setting.Value);
+            return GetValueFromEvent(evt, setting.Value, ConvertJsonElement);
         }
 
         return null;
     }
 
     /// <summary>
+    ///     Resolves a delivery property to the text of an HTTP header. Unlike a message property,
+    ///     it has no type, so a value from the event data keeps the exact text that was sent.
+    /// </summary>
+    /// <param name="setting">
+    ///     The property configuration.
+    /// </param>
+    /// <param name="evt">
+    ///     The event to extract dynamic property values from.
+    /// </param>
+    /// <returns>
+    ///     The text, or null if the property wasn't found or isn't a string, number or boolean.
+    /// </returns>
+    internal static string? ResolveHeaderValue(DeliveryPropertySettings setting, SimulatorEvent evt)
+    {
+        if (setting.IsStatic)
+        {
+            return setting.Value;
+        }
+
+        return GetValueFromEvent(evt, setting.Value, GetHeaderText) switch
+        {
+            string text => text,
+            // The path was just "data"
+            JsonElement data => GetHeaderText(data),
+            _ => null,
+        };
+    }
+
+    /// <summary>
     ///     Gets a value from an event using a property path (e.g., "Subject", "data.customerId").
     ///     Uses the same property access pattern as the filter extensions.
     /// </summary>
-    private static object? GetValueFromEvent(SimulatorEvent evt, string? path)
+    private static object? GetValueFromEvent(
+        SimulatorEvent evt,
+        string? path,
+        Func<JsonElement, object?> convertDataValue
+    )
     {
         if (string.IsNullOrWhiteSpace(path))
         {
@@ -131,7 +164,7 @@ public class DeliveryPropertyResolver
             && split.Length > 1
         )
         {
-            return GetNestedValue(evt.Data, split, 1);
+            return GetNestedValue(evt.Data, split, 1, convertDataValue);
         }
 
         return null;
@@ -140,7 +173,12 @@ public class DeliveryPropertyResolver
     /// <summary>
     ///     Gets a nested value from an object using a property path.
     /// </summary>
-    private static object? GetNestedValue(object data, string[] pathParts, int startIndex)
+    private static object? GetNestedValue(
+        object data,
+        string[] pathParts,
+        int startIndex,
+        Func<JsonElement, object?> convert
+    )
     {
         try
         {
@@ -177,8 +215,7 @@ public class DeliveryPropertyResolver
                 }
             }
 
-            // Convert the final JsonElement to an appropriate .NET type
-            return ConvertJsonElement(current);
+            return convert(current);
         }
         catch
         {
@@ -209,6 +246,20 @@ public class DeliveryPropertyResolver
             JsonValueKind.Null => null,
             // Objects and arrays: compact JSON re-escaped by the default encoder
             _ => JsonSerializer.Serialize(element),
+        };
+    }
+
+    /// <summary>
+    ///     Gets the text of a string, number or boolean, the only types Azure allows in a header.
+    /// </summary>
+    private static string? GetHeaderText(JsonElement element)
+    {
+        return element.ValueKind switch
+        {
+            JsonValueKind.String => element.GetString(),
+            JsonValueKind.Number or JsonValueKind.True or JsonValueKind.False =>
+                element.GetRawText(),
+            _ => null,
         };
     }
 }

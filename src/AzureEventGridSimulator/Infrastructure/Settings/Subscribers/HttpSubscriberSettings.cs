@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Serialization;
+using AzureEventGridSimulator.Domain.Services.Delivery;
 
 namespace AzureEventGridSimulator.Infrastructure.Settings.Subscribers;
 
@@ -27,6 +28,13 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
 
     [JsonPropertyName("disableValidation")]
     public bool DisableValidation { get; init; }
+
+    /// <summary>
+    ///     Gets or sets the custom headers to add to each request, including the validation event.
+    ///     Keys are header names, values specify whether the header is static or dynamic.
+    /// </summary>
+    [JsonPropertyName("properties")]
+    public Dictionary<string, DeliveryPropertySettings>? Properties { get; init; }
 
     [JsonIgnore]
     public SubscriptionValidationStatus ValidationStatus
@@ -91,7 +99,50 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
             );
         }
 
+        ValidateProperties();
         ValidateCommonTail();
+    }
+
+    private void ValidateProperties()
+    {
+        if (Properties == null)
+        {
+            return;
+        }
+
+        if (Properties.Count > WebhookHeaders.MaxHeaders)
+        {
+            throw new ArgumentException(
+                $"HTTP subscriber '{Name}' has {Properties.Count} properties, but Event Grid allows at most {WebhookHeaders.MaxHeaders}.",
+                nameof(Properties)
+            );
+        }
+
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (headerName, setting) in Properties)
+        {
+            setting.Validate(headerName);
+
+            var problem = names.Add(headerName)
+                ? WebhookHeaders.GetNameProblem(headerName)
+                : "it's there more than once, and header names aren't case-sensitive";
+            if (problem != null)
+            {
+                throw new ArgumentException(
+                    $"HTTP subscriber '{Name}' can't have a property named '{headerName}': {problem}.",
+                    nameof(Properties)
+                );
+            }
+
+            // A dynamic value is a path into the event, so it's checked for each event instead
+            if (setting.IsStatic && WebhookHeaders.GetValueProblem(setting.Value) is { } reason)
+            {
+                throw new ArgumentException(
+                    $"HTTP subscriber '{Name}' can't use the value of the property '{headerName}': {reason}.",
+                    nameof(Properties)
+                );
+            }
+        }
     }
 
     /// <summary>
