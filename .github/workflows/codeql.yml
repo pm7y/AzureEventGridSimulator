@@ -47,7 +47,7 @@ jobs:
           dotnet-version: ${{ env.DOTNET_VERSION }}
 
       - name: Install Aspire CLI
-        run: dotnet tool install --global Aspire.Cli --version 17.0.0
+        run: dotnet tool install --global Aspire.Cli --version 17.0.2
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
