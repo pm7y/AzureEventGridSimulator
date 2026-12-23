@@ -31,7 +31,7 @@ public class DashboardTests(IntegrationContextFixture factory)
     // The DeliveryCatcher subscriber on this topic receives "Deliver.Me" events.
     private const string DeliveryFlowTopicBaseAddress = "https://localhost:60102";
 
-    private const string VendoredDomPurifyFileName = "purify-3.2.7.min.js";
+    private const string VendoredDomPurifyFileName = "purify-3.5.1.min.js";
 
     private HttpClient CreateClient(string baseAddress = TopicWithoutDeliveriesBaseAddress)
     {
