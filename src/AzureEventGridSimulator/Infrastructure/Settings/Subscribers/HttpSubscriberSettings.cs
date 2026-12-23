@@ -15,7 +15,7 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     private readonly Lazy<Guid> _validationCode;
 
     private readonly Lock _validationStatusLock = new();
-    private volatile SubscriptionValidationStatus _validationStatus;
+    private SubscriptionValidationStatus _validationStatus;
 
     public HttpSubscriberSettings()
     {
@@ -31,7 +31,13 @@ public class HttpSubscriberSettings : SubscriberSettingsBase
     [JsonIgnore]
     public SubscriptionValidationStatus ValidationStatus
     {
-        get => _validationStatus;
+        get
+        {
+            lock (_validationStatusLock)
+            {
+                return _validationStatus;
+            }
+        }
         set
         {
             lock (_validationStatusLock)
