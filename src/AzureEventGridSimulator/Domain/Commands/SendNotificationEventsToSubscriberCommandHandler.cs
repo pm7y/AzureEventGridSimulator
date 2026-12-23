@@ -139,11 +139,12 @@ public class SendNotificationEventsToSubscriberCommandHandler(
                     NextAttemptTime = now,
                 };
 
+                // Record it for the dashboard before enqueueing. The delivery can finish as soon as
+                // it's on the queue, and recording it afterwards would put it back to pending
+                eventHistoryService.RecordDeliveryQueued(evt.Id, subscriber);
+
                 deliveryQueue.Enqueue(pendingDelivery);
                 enqueuedCount++;
-
-                // Record delivery queued for dashboard
-                eventHistoryService.RecordDeliveryQueued(evt.Id, subscriber);
             }
         }
 

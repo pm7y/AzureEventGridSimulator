@@ -1,5 +1,6 @@
 using AzureEventGridSimulator.Domain.Commands;
 using AzureEventGridSimulator.Domain.Entities;
+using AzureEventGridSimulator.Domain.Entities.Dashboard;
 using AzureEventGridSimulator.Domain.Services.Dashboard;
 using AzureEventGridSimulator.Domain.Services.Retry;
 using AzureEventGridSimulator.Infrastructure.Settings;
@@ -432,6 +433,61 @@ public class SendNotificationEventsToSubscriberCommandHandlerTests
         delivery.InputSchema.ShouldBe(EventSchema.CloudEventV1_0);
         delivery.Event.Id.ShouldBe("cloud-event-id");
         delivery.AttemptCount.ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task GivenDeliveryThatFinishesAsSoonAsItIsEnqueued_WhenHandled_ThenHistoryShowsItDelivered()
+    {
+        var subscriber = CreateHttpSubscriber();
+        var topic = CreateTopic(http: [subscriber]);
+        var timeProvider = new FakeTimeProvider(FixedTime);
+        var history = new EventHistoryService(
+            new EventHistoryStore(),
+            new SimulatorSettings { Topics = [topic] },
+            timeProvider,
+            Substitute.For<ILogger<EventHistoryService>>()
+        );
+        // Stands in for a delivery worker that finishes before Enqueue returns
+        _deliveryQueue
+            .When(q => q.Enqueue(Arg.Any<PendingDelivery>()))
+            .Do(_ =>
+            {
+                history.RecordDeliveryAttempt(
+                    "test-id",
+                    subscriber.Name,
+                    new DeliveryAttempt(1, DeliveryOutcome.Success, FixedTime, 200)
+                );
+                history.RecordDeliveryCompleted(
+                    "test-id",
+                    subscriber.Name,
+                    DeliveryStatus.Delivered,
+                    FixedTime
+                );
+            });
+        var handler = new SendNotificationEventsToSubscriberCommandHandler(
+            _deliveryQueue,
+            history,
+            timeProvider,
+            _logger
+        );
+
+        await handler.Handle(
+            new SendNotificationEventsToSubscriberCommand(
+                CreateTestEvents(),
+                topic,
+                EventSchema.EventGridSchema
+            ),
+            CancellationToken.None
+        );
+
+        var delivery = history
+            .GetEvent("test-id")
+            .ShouldNotBeNullAnd()
+            .GetDeliveries()
+            .ShouldHaveSingleItem();
+        delivery.Status.ShouldBe(DeliveryStatus.Delivered);
+        delivery.CompletedAt.ShouldBe(FixedTime);
+        delivery.Attempts.ShouldHaveSingleItem();
     }
 
     private void AssertEnqueuedOnce(ISubscriberSettings subscriber, string eventId)
