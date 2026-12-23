@@ -1,5 +1,13 @@
 # Changelog
 
+## [6.1.3](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.2...6.1.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **aspire:** stop AppHosts on .NET 9 crashing at startup ([#388](https://github.com/pm7y/AzureEventGridSimulator/issues/388)) ([320ba50](https://github.com/pm7y/AzureEventGridSimulator/commit/320ba50dfb40c40e4b529d7c425a0ee2691f4c68))
+* **dashboard:** stop fast deliveries showing as pending forever ([#386](https://github.com/pm7y/AzureEventGridSimulator/issues/386)) ([84b46ee](https://github.com/pm7y/AzureEventGridSimulator/commit/84b46ee0e44256b10c6c5eb9aca39c6941f63793))
+
 ## [6.1.2](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.1...6.1.2) (2026-12-23)
 
 
