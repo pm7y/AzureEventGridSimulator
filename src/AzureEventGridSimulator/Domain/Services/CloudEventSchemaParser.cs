@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Infrastructure;
@@ -77,13 +78,43 @@ public class CloudEventSchemaParser(EventSchemaDetector schemaDetector) : IEvent
             {
                 cloudEvent.Data = JsonSerializer.Deserialize<object>(requestBody);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                // JSON that only breaks the depth limit is still JSON, so it's rejected, as it is in
+                // the other modes, rather than delivered as a string
+                if (IsJsonOfAnyDepth(requestBody))
+                {
+                    throw new InvalidOperationException(ex.Message, ex);
+                }
+
                 cloudEvent.Data = requestBody;
             }
         }
 
         return [SimulatorEvent.FromCloudEvent(cloudEvent)];
+    }
+
+    /// <summary>
+    ///     Whether text is valid JSON, ignoring how deeply it's nested. It only reads the tokens,
+    ///     because building a JsonDocument gets much slower as the depth goes up.
+    /// </summary>
+    private static bool IsJsonOfAnyDepth(string text)
+    {
+        var reader = new Utf8JsonReader(
+            Encoding.UTF8.GetBytes(text),
+            new JsonReaderOptions { MaxDepth = int.MaxValue }
+        );
+
+        try
+        {
+            while (reader.Read()) { }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>

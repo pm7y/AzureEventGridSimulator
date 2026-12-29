@@ -6,6 +6,7 @@
 
     <ItemGroup>
         <PackageReference Include="Azure.Messaging.EventGrid" />
+        <PackageReference Include="FsCheck.Xunit" />
         <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
         <PackageReference Include="NSubstitute" />
         <PackageReference Include="Shouldly" />

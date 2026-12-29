@@ -26,6 +26,11 @@ public enum BodyValidationFailureReason
     ///     Individual event size exceeds the maximum allowed.
     /// </summary>
     IndividualEventTooLarge,
+
+    /// <summary>
+    ///     An event can't be written back out as JSON, so it could never be delivered.
+    /// </summary>
+    EventNotDeliverable,
 }
 
 /// <summary>
@@ -95,7 +100,7 @@ public class RequestBodyValidator(ILogger<RequestBodyValidator> logger)
     }
 
     /// <summary>
-    ///     Validates the size of each individual event.
+    ///     Validates the size of each individual event, and that it can be delivered.
     /// </summary>
     /// <param name="events">The events to validate.</param>
     /// <param name="limits">Validation limits to apply.</param>
@@ -107,10 +112,24 @@ public class RequestBodyValidator(ILogger<RequestBodyValidator> logger)
     {
         foreach (var evt in events)
         {
-            var eventSize =
-                evt.Schema == EventSchema.EventGridSchema
-                    ? JsonSerializer.SerializeToUtf8Bytes(evt.EventGridEvent).Length
-                    : JsonSerializer.SerializeToUtf8Bytes(evt.CloudEvent).Length;
+            int eventSize;
+            try
+            {
+                eventSize = GetEventSize(evt);
+            }
+            catch (JsonException ex)
+            {
+                logger.LogError(ex, "Event can't be written as JSON");
+
+                return new BodyValidationResult(
+                    IsValid: false,
+                    // The inner exception has the reason; the outer one only says where it was
+                    ErrorMessage: ex.InnerException?.Message ?? ex.Message,
+                    StatusCode: HttpStatusCode.BadRequest,
+                    ErrorCode: ErrorDetailCodes.InputJsonInvalid,
+                    FailureReason: BodyValidationFailureReason.EventNotDeliverable
+                );
+            }
 
             if (eventSize > limits.MaximumEventSizeInBytes)
             {
@@ -127,5 +146,24 @@ public class RequestBodyValidator(ILogger<RequestBodyValidator> logger)
         }
 
         return new BodyValidationResult(IsValid: true);
+    }
+
+    /// <summary>
+    ///     Gets an event's size in bytes when written as JSON.
+    /// </summary>
+    /// <exception cref="JsonException">
+    ///     The event can't be written. Some JSON can be read but not written: text with half of a
+    ///     surrogate pair (<c>"\ud800"</c>), and data already nested as deeply as is allowed.
+    /// </exception>
+    private static int GetEventSize(SimulatorEvent evt)
+    {
+        // Events are delivered inside an array, which nests them one level deeper, so write them
+        // the same way here. Otherwise an event at the depth limit is accepted but never arrives.
+        var json =
+            evt.Schema == EventSchema.EventGridSchema
+                ? JsonSerializer.SerializeToUtf8Bytes(new[] { evt.EventGridEvent })
+                : JsonSerializer.SerializeToUtf8Bytes(new[] { evt.CloudEvent });
+
+        return json.Length - "[]".Length;
     }
 }
