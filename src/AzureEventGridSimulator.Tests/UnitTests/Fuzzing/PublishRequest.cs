@@ -253,7 +253,11 @@ public static class PublishRequests
         );
 
         return from values in value.ArrayOf(properties.Length)
-            from data in Gen.Frequency((3, JsonValue(depth: 2)), (1, DeeplyNestedJson))
+            from data in Gen.Frequency(
+                (3, JsonValue(depth: 2)),
+                (1, DeeplyNestedJson),
+                (1, Gen.Constant(""))
+            )
             from repeated in Gen.Frequency((9, Gen.Constant(false)), (1, Gen.Constant(true)))
             select BuildEvent(properties, values, data, repeated);
     }
@@ -275,7 +279,8 @@ public static class PublishRequests
     }
 
     /// <summary>
-    ///     A value that Azure accepts for the property, or an empty string to leave it out.
+    ///     A value that Azure accepts for the property, or an empty string to leave it out. The
+    ///     data is given, and can be empty too.
     /// </summary>
     private static string UsualValue(string property, string data)
     {

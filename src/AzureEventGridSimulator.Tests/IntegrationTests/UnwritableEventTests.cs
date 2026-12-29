@@ -130,10 +130,16 @@ public class UnwritableEventTests(IntegrationContextFixture factory)
         inAnArray.StatusCode.ShouldBe(expected);
     }
 
-    [Fact]
-    public async Task GivenBinaryModeDataNestedTooDeeply_WhenPublished_ThenBadRequest()
+    [Theory]
+    [InlineData(64)]
+    [InlineData(65)]
+    public async Task GivenBinaryModeDataNestedTooDeeply_WhenPublished_ThenBadRequest(int depth)
     {
-        using var response = await PublishAsync(CloudEventsTopicPort, Nested(64), binaryMode: true);
+        using var response = await PublishAsync(
+            CloudEventsTopicPort,
+            Nested(depth),
+            binaryMode: true
+        );
 
         await ShouldBeInvalidJsonAsync(response);
     }

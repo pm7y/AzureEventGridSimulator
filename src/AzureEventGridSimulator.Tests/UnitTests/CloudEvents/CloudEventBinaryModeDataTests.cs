@@ -12,13 +12,13 @@ namespace AzureEventGridSimulator.Tests.UnitTests.CloudEvents;
 ///     rejects the same inputs, because ParseStructuredMode first runs JsonDocument.Parse with
 ///     default options. Only batch mode, which deserialises with
 ///     JsonSerializerOptionsProvider.Default, allows trailing commas. In binary mode, anything
-///     those rules reject becomes a string rather than an error.
+///     those rules reject becomes a string rather than an error, except for JSON that's only
+///     nested too deeply, which is an error in every mode.
 /// </summary>
 [Trait("Category", "unit")]
 public class CloudEventBinaryModeDataTests
 {
     private static readonly string NestedArrays64 = new string('[', 64) + new string(']', 64);
-    private static readonly string NestedArrays65 = new string('[', 65) + new string(']', 65);
 
     private static object? ParseData(string body)
     {
@@ -79,10 +79,25 @@ public class CloudEventBinaryModeDataTests
         ParseData(body).ShouldBe(body);
     }
 
-    [Fact]
-    public void GivenBodyNestedBeyondMaxDepth_WhenParsed_ThenDataIsTheBodyString()
+    // The last is close to the largest body the simulator accepts, which mustn't be slow to reject
+    [Theory]
+    [InlineData(65)]
+    [InlineData(700_000)]
+    public void GivenJsonNestedBeyondMaxDepth_WhenParsed_ThenThrows(int depth)
     {
-        ParseData(NestedArrays65).ShouldBe(NestedArrays65);
+        var body = new string('[', depth) + new string(']', depth);
+
+        Should
+            .Throw<InvalidOperationException>(() => ParseData(body))
+            .Message.ShouldContain("maximum configured depth");
+    }
+
+    [Fact]
+    public void GivenInvalidJsonNestedBeyondMaxDepth_WhenParsed_ThenDataIsTheBodyString()
+    {
+        var body = new string('[', 65);
+
+        ParseData(body).ShouldBe(body);
     }
 
     [Theory]

@@ -1,5 +1,7 @@
 using System.Net;
+using System.Text.Json;
 using AzureEventGridSimulator.Domain;
+using AzureEventGridSimulator.Domain.Entities;
 using AzureEventGridSimulator.Domain.Services.Validation;
 using AzureEventGridSimulator.Infrastructure;
 using AzureEventGridSimulator.Infrastructure.Settings;
@@ -169,5 +171,34 @@ public class RequestBodyValidatorTests
         result.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
         result.ErrorCode.ShouldBe(ErrorDetailCodes.PayloadTooLarge);
         result.FailureReason.ShouldBe(BodyValidationFailureReason.IndividualEventTooLarge);
+    }
+
+    public static TheoryData<EventSchema> Schemas =>
+        [EventSchema.EventGridSchema, EventSchema.CloudEventV1_0];
+
+    [Theory]
+    [MemberData(nameof(Schemas))]
+    public void GivenEventExactlyAtPerEventLimit_WhenValidated_ThenOnlyAcceptedUpToItsOwnSize(
+        EventSchema schema
+    )
+    {
+        // The limit is on the event itself, not on the array it's delivered in
+        var isEventGrid = schema == EventSchema.EventGridSchema;
+        var evt = isEventGrid
+            ? TestHelpers.CreateSimulatorEventFromEventGrid()
+            : TestHelpers.CreateSimulatorEventFromCloudEvent(data: "€");
+        var size = isEventGrid
+            ? JsonSerializer.SerializeToUtf8Bytes(evt.EventGridEvent).Length
+            : JsonSerializer.SerializeToUtf8Bytes(evt.CloudEvent).Length;
+
+        var atTheLimit = _validator.ValidateEventSizes([evt], CreateLimits(perEventBytes: size));
+        var overTheLimit = _validator.ValidateEventSizes(
+            [evt],
+            CreateLimits(perEventBytes: size - 1)
+        );
+
+        atTheLimit.IsValid.ShouldBeTrue();
+        overTheLimit.StatusCode.ShouldBe(HttpStatusCode.RequestEntityTooLarge);
+        overTheLimit.FailureReason.ShouldBe(BodyValidationFailureReason.IndividualEventTooLarge);
     }
 }

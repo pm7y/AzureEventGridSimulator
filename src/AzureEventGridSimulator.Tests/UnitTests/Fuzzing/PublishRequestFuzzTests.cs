@@ -65,8 +65,8 @@ public class PublishRequestFuzzTests
                 var delivered = single.RootElement;
                 JsonElement.DeepEquals(batch.RootElement[0], delivered).ShouldBeTrue();
 
-                var typeProperty =
-                    formatter.Schema == EventSchema.EventGridSchema ? "eventType" : "type";
+                var isEventGrid = formatter.Schema == EventSchema.EventGridSchema;
+                var typeProperty = isEventGrid ? "eventType" : "type";
                 delivered.GetProperty("id").GetString().ShouldBe(evt.Id);
                 delivered.GetProperty(typeProperty).GetString().ShouldBe(evt.EventType);
 
@@ -76,7 +76,14 @@ public class PublishRequestFuzzTests
                     subject.GetString().ShouldBe(evt.Subject);
                 }
 
-                if (evt.Data is { } data)
+                // The Event Grid schema has no data_base64, so it's delivered there as the data
+                var dataBase64 = evt.CloudEvent?.DataBase64;
+                if (!isEventGrid && dataBase64 is not null)
+                {
+                    delivered.GetProperty("data_base64").GetString().ShouldBe(dataBase64);
+                }
+
+                if ((evt.Data ?? (isEventGrid ? dataBase64 : null)) is { } data)
                 {
                     JsonElement
                         .DeepEquals(
