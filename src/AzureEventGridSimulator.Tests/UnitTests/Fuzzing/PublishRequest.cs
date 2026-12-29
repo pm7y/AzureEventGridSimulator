@@ -248,7 +248,7 @@ public static class PublishRequests
     {
         var value = Gen.Frequency(
             (40, Gen.Constant<string?>(null)),
-            (2, JsonValue(depth: 2).Select(json => (string?)json)),
+            (2, JsonValue(depth: 2).Select(string? (json) => json)),
             (1, Gen.Constant<string?>(""))
         );
 
