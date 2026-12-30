@@ -45,7 +45,7 @@ public class AzureMessagingEventGridTest
     public async Task GivenValidEvent_WhenUriContainsNonStandardPort_ThenItShouldBeAccepted()
     {
         var client = new EventGridPublisherClient(
-            new Uri("https://localhost:60101/api/events"),
+            new Uri($"https://localhost:{ActualSimulatorFixture.TopicPort}/api/events"),
             new AzureKeyCredential("TheLocal+DevelopmentKey="),
             CreateClientOptions()
         );

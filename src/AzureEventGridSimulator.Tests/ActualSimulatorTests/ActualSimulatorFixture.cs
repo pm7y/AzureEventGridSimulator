@@ -8,12 +8,19 @@ namespace AzureEventGridSimulator.Tests.ActualSimulatorTests;
 ///     Starts the compiled simulator (the apphost in the test output directory) as a child process
 ///     for the integration-actual tests. It runs from an empty working directory and loads only
 ///     appsettings.test.json (via --ConfigFile), so the shipped appsettings.json, whose legacy
-///     subscribers deliver to requestcatcher.com, is never layered in. It listens on the topic
-///     ports in appsettings.test.json and serves HTTPS with the ASP.NET Core development
-///     certificate, so a machine without one needs <c>dotnet dev-certs https</c> first.
+///     subscribers deliver to requestcatcher.com, is never layered in. It serves HTTPS with the
+///     ASP.NET Core development certificate, so a machine without one needs
+///     <c>dotnet dev-certs https</c> first.
 /// </summary>
 public class ActualSimulatorFixture : IDisposable, IAsyncLifetime
 {
+    // These replace the ports in appsettings.test.json, which only the in-process tests can use
+    // safely because they never bind them. Windows, macOS and Linux give outgoing connections
+    // ports from 32768 up, so a port below that can't already be in use by another app's connection.
+    internal const int TopicPort = 20101;
+    internal const int CloudEventsTopicPort = 20102;
+    private const int DeliveryFlowTopicPort = 20103;
+
     private const string SimulatorFileName = "AzureEventGridSimulator";
     private const int MaxStartupWaitTimeMs = 30000;
     private const int PollingIntervalMs = 100;
@@ -44,6 +51,9 @@ public class ActualSimulatorFixture : IDisposable, IAsyncLifetime
         startInfo.ArgumentList.Add(
             $"--ConfigFile={Path.Combine(simulatorDirectory, "appsettings.test.json")}"
         );
+        startInfo.ArgumentList.Add($"--topics:0:port={TopicPort}");
+        startInfo.ArgumentList.Add($"--topics:1:port={CloudEventsTopicPort}");
+        startInfo.ArgumentList.Add($"--topics:2:port={DeliveryFlowTopicPort}");
         SimulatorProcessEnvironment.RemoveInheritedSimulatorConfiguration(startInfo);
 
         var process = new Process { StartInfo = startInfo };
@@ -161,7 +171,7 @@ public class ActualSimulatorFixture : IDisposable, IAsyncLifetime
             {
                 // Try to connect to the simulator's endpoint
                 _ = await httpClient.GetAsync(
-                    "https://localhost:60101/api/events?api-version=2018-01-01"
+                    $"https://localhost:{TopicPort}/api/events?api-version=2018-01-01"
                 );
                 // Any response (even 4xx) means the server is up
                 return;

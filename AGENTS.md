@@ -25,7 +25,7 @@ dotnet run --project src/AzureEventGridSimulator/AzureEventGridSimulator.csproj
 dotnet csharpier format src
 ```
 
-**Test categories:** `unit`; `integration` (no Docker or external services needed; `IntegrationTests/` hosts the app in-process with `WebApplicationFactory`); `integration-actual` (starts the built simulator on `https://localhost:60101`, so it clashes with anything already listening on that port). CI runs `Category!=integration-actual` on Windows, Linux and macOS, runs `integration-actual` on the ubuntu leg only (after `dotnet dev-certs https`), and runs the Postman parity suite and the Aspire package smoke test (`.github/aspire-smoke/`) in separate jobs.
+**Test categories:** `unit`; `integration` (no Docker or external services needed; `IntegrationTests/` hosts the app in-process with `WebApplicationFactory`); `integration-actual` (starts the built simulator on ports 20101 to 20103, so it clashes with anything already listening on those). CI runs `Category!=integration-actual` on Windows, Linux and macOS, runs `integration-actual` on the ubuntu leg only (after `dotnet dev-certs https`), and runs the Postman parity suite and the Aspire package smoke test (`.github/aspire-smoke/`) in separate jobs.
 
 **Fuzz tests:** `UnitTests/Fuzzing/` uses FsCheck to throw random publish requests, SAS tokens and event data at the simulator, with different input each run. A failure is a real bug or a wrong assumption in the test, not flakiness: the output has the shrunk input and a seed, which `[Property(Replay = "...")]` runs again.
 

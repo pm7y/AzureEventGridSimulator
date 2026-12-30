@@ -19,7 +19,9 @@ public class ActualSimulatorConfigurationTests(ActualSimulatorFixture fixture)
         // The topic summary is logged after the subscription validation sweep
         var output = await fixture.WaitForOutput("It's alive !", TimeSpan.FromSeconds(30));
 
-        output.ShouldContain("Topic 'CloudEventsTopic' (port 60104) has 0 subscriber(s)");
+        output.ShouldContain(
+            $"Topic 'CloudEventsTopic' (port {ActualSimulatorFixture.CloudEventsTopicPort}) has 0 subscriber(s)"
+        );
         output.ShouldNotContain("CloudEventsRequestCatcherSubscription");
     }
 }
