@@ -1,5 +1,26 @@
 # Changelog
 
+## [6.2.0](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.3...6.2.0) (2026-12-30)
+
+
+### Features
+
+* support custom headers on webhook deliveries ([#393](https://github.com/pm7y/AzureEventGridSimulator/issues/393)) ([0bd66f3](https://github.com/pm7y/AzureEventGridSimulator/commit/0bd66f3c531ca51696310505f14ecf1406f9900f))
+
+
+### Bug Fixes
+
+* **dashboard:** open events whatever their ID contains ([#392](https://github.com/pm7y/AzureEventGridSimulator/issues/392)) ([e44063d](https://github.com/pm7y/AzureEventGridSimulator/commit/e44063df5b992dd2ba658be0ca325c8130508c4c))
+* **dashboard:** update DOMPurify to 3.5.1 ([#389](https://github.com/pm7y/AzureEventGridSimulator/issues/389)) ([4979b54](https://github.com/pm7y/AzureEventGridSimulator/commit/4979b54da595eec06e11115c89a6d2445ecf5e68))
+* reject events that can't be delivered ([#400](https://github.com/pm7y/AzureEventGridSimulator/issues/400)) ([8f50635](https://github.com/pm7y/AzureEventGridSimulator/commit/8f50635eade7eb097dd94f28c65c90ef2c2d6147))
+
+
+### Dependencies
+
+* **actions:** bump the actions group with 4 updates ([#398](https://github.com/pm7y/AzureEventGridSimulator/issues/398)) ([f056707](https://github.com/pm7y/AzureEventGridSimulator/commit/f056707f043e79ae622f75eca0a06114499da695))
+* **nuget:** bump MessagePack to 4.1.2 and Meziantou.Analyzer to 3.0.362 ([#401](https://github.com/pm7y/AzureEventGridSimulator/issues/401)) ([635097c](https://github.com/pm7y/AzureEventGridSimulator/commit/635097c3387493e9aadb80d4192f3d2b739a1ffe))
+* **nuget:** Bump the minor-and-patch group with 4 updates ([#399](https://github.com/pm7y/AzureEventGridSimulator/issues/399)) ([0f14cd7](https://github.com/pm7y/AzureEventGridSimulator/commit/0f14cd7a7c4082938503fce92fd5e8699d6e7160))
+
 ## [6.1.3](https://github.com/pm7y/AzureEventGridSimulator/compare/6.1.2...6.1.3) (2026-12-23)
 
 
