@@ -18,6 +18,7 @@ namespace AzureEventGridSimulator.Tests.ActualSimulatorTests;
 [Trait("Category", "integration")]
 public sealed class SimulatorDashboardPortTests : IDisposable
 {
+    private const int MaxAttempts = 3;
     private static readonly TimeSpan StartupTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan ListenTimeout = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ExitTimeout = TimeSpan.FromSeconds(30);
@@ -46,8 +47,57 @@ public sealed class SimulatorDashboardPortTests : IDisposable
     [Fact]
     public async Task GivenADashboardPort_WhenStarted_ThenTheDashboardIsServedOnThatPort()
     {
-        var (topicPort, dashboardPort) = GetTwoFreePorts();
         var (certificateFile, certificatePassword, certificateHash) = CreateCertificate();
+
+        using var handler = new HttpClientHandler
+        {
+            // Only trust the certificate generated for this run
+            ServerCertificateCustomValidationCallback = (_, certificate, _, _) =>
+                certificate?.GetCertHashString(HashAlgorithmName.SHA256) == certificateHash,
+        };
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
+
+        for (var attempt = 1; ; attempt++)
+        {
+            _output.Clear();
+            var (topicPort, dashboardPort) = GetTwoFreePorts();
+            var configFile = await WriteConfigFile(topicPort, dashboardPort);
+
+            using var process = StartSimulator(configFile, certificateFile, certificatePassword);
+            try
+            {
+                // Once the topic port answers the simulator has started, so the dashboard port
+                // only gets a short grace period
+                var topicStatus = await GetStats(client, process, topicPort, StartupTimeout);
+                var dashboardStatus = await GetStats(client, process, dashboardPort, ListenTimeout);
+
+                dashboardStatus.ShouldBe(HttpStatusCode.OK, Output);
+                topicStatus.ShouldBe(HttpStatusCode.OK, Output);
+                return;
+            }
+            catch (InvalidOperationException)
+                when (attempt < MaxAttempts
+                    && Output.Contains("address already in use", StringComparison.OrdinalIgnoreCase)
+                )
+            {
+                // The ports have to be released before the simulator can bind them, and something
+                // else took one in between, so try again with new ones
+            }
+            finally
+            {
+                if (!process.HasExited)
+                {
+                    process.Kill(true);
+                }
+
+                using var timeout = new CancellationTokenSource(ExitTimeout);
+                await process.WaitForExitAsync(timeout.Token);
+            }
+        }
+    }
+
+    private async Task<string> WriteConfigFile(int topicPort, int dashboardPort)
+    {
         var configFile = Path.Combine(_workingDirectory, "config.json");
         await File.WriteAllTextAsync(
             configFile,
@@ -64,35 +114,7 @@ public sealed class SimulatorDashboardPortTests : IDisposable
             """
         );
 
-        using var handler = new HttpClientHandler
-        {
-            // Only trust the certificate generated for this run
-            ServerCertificateCustomValidationCallback = (_, certificate, _, _) =>
-                certificate?.GetCertHashString(HashAlgorithmName.SHA256) == certificateHash,
-        };
-        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
-
-        using var process = StartSimulator(configFile, certificateFile, certificatePassword);
-        try
-        {
-            // Once the topic port answers the simulator has started, so the dashboard port
-            // only gets a short grace period
-            var topicStatus = await GetStats(client, process, topicPort, StartupTimeout);
-            var dashboardStatus = await GetStats(client, process, dashboardPort, ListenTimeout);
-
-            dashboardStatus.ShouldBe(HttpStatusCode.OK, Output);
-            topicStatus.ShouldBe(HttpStatusCode.OK, Output);
-        }
-        finally
-        {
-            if (!process.HasExited)
-            {
-                process.Kill(true);
-            }
-
-            using var timeout = new CancellationTokenSource(ExitTimeout);
-            await process.WaitForExitAsync(timeout.Token);
-        }
+        return configFile;
     }
 
     private static (int First, int Second) GetTwoFreePorts()
@@ -190,6 +212,8 @@ public sealed class SimulatorDashboardPortTests : IDisposable
         {
             if (process.HasExited)
             {
+                // Also waits for the rest of the redirected output
+                await process.WaitForExitAsync();
                 throw new InvalidOperationException(
                     $"The simulator exited with code {process.ExitCode} before {uri} answered.{Environment.NewLine}{Output}"
                 );
